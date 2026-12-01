@@ -15,6 +15,13 @@
       "when": 1795531774381,
       "tag": "0001_boring_scalphunter",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796119840472,
+      "tag": "0002_careful_the_call",
+      "breakpoints": true
     }
   ]
 }

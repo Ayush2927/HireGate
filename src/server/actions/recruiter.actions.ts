@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { db } from '../db';
 import { applications, auditLogs, students } from '../db/schema';
 import { getCurrentUser } from '../auth/session';
+import { sendEmail } from '../email/resend';
 
 const statusSchema = z.object({
   applicationId: z.string().uuid(),
@@ -39,7 +40,10 @@ export async function updateCandidateStatusAction(input: {
 
   const app = await db.query.applications.findFirst({
     where: eq(applications.id, applicationId),
-    with: { drive: true },
+    with: {
+      drive: { with: { company: true } },
+      student: { with: { user: true } },
+    },
   });
 
   if (!app || app.drive.collegeId !== actor.collegeId) {
@@ -81,6 +85,14 @@ export async function updateCandidateStatusAction(input: {
       diff: { before: app.status, after: status },
     });
   });
+
+  if (status === 'OFFERED') {
+    await sendEmail({
+      to: app.student.user.email,
+      subject: `Offer Extended: ${app.drive.company.name} — ${app.drive.title}`,
+      html: `<p>Congratulations ${app.student.user.name}!</p><p>You have received a placement offer for <strong>${app.drive.title}</strong> at <strong>${app.drive.company.name}</strong> (${app.drive.tier}).</p>`,
+    });
+  }
 
   revalidatePath('/recruiter/dashboard');
   revalidatePath('/recruiter/applicants');

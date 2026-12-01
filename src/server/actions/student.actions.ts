@@ -1,7 +1,11 @@
 'use server';
 
+import { eq } from 'drizzle-orm';
+import { db } from '../db';
+import { resumes } from '../db/schema';
 import { getCurrentUser } from '../auth/session';
 import {
+  getStudentProfile,
   upsertStudentProfile,
   verifyStudentProfile,
   type UpsertStudentProfileInput,
@@ -59,5 +63,46 @@ export async function verifyStudentAction(studentUserId: string) {
       error: message,
     };
   }
+}
+
+/**
+ * Server Action: Save uploaded Cloudinary resume URL to Neon PostgreSQL.
+ */
+export async function saveResumeAction(fileKey: string) {
+  const actor = await getCurrentUser();
+  if (!actor || actor.role !== 'STUDENT') {
+    return { success: false, error: 'Only students can save resumes.' };
+  }
+
+  const cleanedUrl = fileKey.trim();
+  if (!cleanedUrl || !cleanedUrl.startsWith('https://res.cloudinary.com/')) {
+    return { success: false, error: 'Invalid resume URL.' };
+  }
+
+  const profile = await getStudentProfile(actor.id);
+  if (!profile) {
+    return {
+      success: false,
+      error: 'Save your Academic Passport before attaching a resume.',
+    };
+  }
+
+  const existing = await db.query.resumes.findMany({
+    where: eq(resumes.studentId, actor.id),
+  });
+
+  const [saved] = await db
+    .insert(resumes)
+    .values({
+      studentId: actor.id,
+      fileKey: cleanedUrl,
+      version: existing.length + 1,
+    })
+    .returning();
+
+  revalidatePath('/student/profile');
+  revalidatePath('/student/dashboard');
+  revalidatePath('/student/drives');
+  return { success: true, resume: saved };
 }
 

@@ -69,7 +69,9 @@ export const users = pgTable('users', {
     tokenVersion: integer('token_version').default(0).notNull(),
     companyId: uuid('company_id')
         .references(() => companies.id, { onDelete: 'set null' }),
-    passwordHash: text('password_hash')
+    passwordHash: text('password_hash'),
+    resetTokenHash: text('reset_token_hash'),
+    resetTokenExpiresAt: timestamp('reset_token_expires_at', { withTimezone: true })
 })
 
 

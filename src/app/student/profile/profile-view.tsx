@@ -12,8 +12,13 @@ import {
   Clock,
   CheckCircle2,
   AlertCircle,
+  Upload,
+  ExternalLink,
 } from "lucide-react";
-import { updateProfileAction } from "@/server/actions/student.actions";
+import {
+  saveResumeAction,
+  updateProfileAction,
+} from "@/server/actions/student.actions";
 import type { SerializedResume } from "@/server/queries/student.queries";
 
 interface StudentProfileViewProps {
@@ -55,8 +60,65 @@ export function StudentProfileView({
   );
 
   const [saving, setSaving] = useState(false);
+  const [uploadingResume, setUploadingResume] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+
+  const handleResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.type !== "application/pdf") {
+      setErrorMsg("Only PDF files are allowed.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setErrorMsg("Resume must be 5 MB or smaller.");
+      return;
+    }
+
+    setErrorMsg(null);
+    setSavedMsg(null);
+    setUploadingResume(true);
+
+    try {
+      const signRes = await fetch("/api/resumes/sign", { method: "POST" });
+      const sig = await signRes.json();
+      if (!signRes.ok) {
+        setErrorMsg(sig.error ?? "Failed to authorize upload.");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("api_key", sig.apiKey);
+      formData.append("timestamp", String(sig.timestamp));
+      formData.append("folder", sig.folder);
+      formData.append("signature", sig.signature);
+
+      const uploadRes = await fetch(
+        `https://api.cloudinary.com/v1_1/${sig.cloudName}/raw/upload`,
+        { method: "POST", body: formData }
+      );
+      const uploaded = await uploadRes.json();
+      if (!uploadRes.ok || !uploaded.secure_url) {
+        setErrorMsg(uploaded.error?.message ?? "Cloudinary upload failed.");
+        return;
+      }
+
+      const saveRes = await saveResumeAction(uploaded.secure_url);
+      if (!saveRes.success) {
+        setErrorMsg(saveRes.error ?? "Failed to save resume.");
+        return;
+      }
+
+      setSavedMsg("Resume PDF uploaded and saved!");
+      router.refresh();
+    } finally {
+      setUploadingResume(false);
+      e.target.value = "";
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -325,12 +387,33 @@ export function StudentProfileView({
           )}
 
           <div className="pt-4 border-t border-slate-100 space-y-3">
-            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-              Uploaded Resumes
-            </h3>
-            {resumes.length === 0 ? (
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                Uploaded Resumes
+              </h3>
+
+              {initialStudent && (
+                <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#2563EB] hover:bg-blue-50 cursor-pointer transition">
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{uploadingResume ? "Uploading..." : "Upload PDF"}</span>
+                  <input
+                    type="file"
+                    accept="application/pdf"
+                    disabled={uploadingResume}
+                    onChange={handleResumeUpload}
+                    className="hidden"
+                  />
+                </label>
+              )}
+            </div>
+
+            {!initialStudent ? (
               <div className="p-3.5 rounded-lg border border-dashed border-[#E2E8F0] bg-[#F8FAFC] text-xs text-slate-500">
-                No resumes uploaded yet. (Cloudflare R2 upload wiring comes in Step 3.)
+                Save your Academic Passport above first to unlock resume PDF uploads.
+              </div>
+            ) : resumes.length === 0 ? (
+              <div className="p-3.5 rounded-lg border border-dashed border-[#E2E8F0] bg-[#F8FAFC] text-xs text-slate-500">
+                No resumes uploaded yet. Click &ldquo;Upload PDF&rdquo; to attach your resume (max 5 MB).
               </div>
             ) : (
               resumes.map((resume) => (
@@ -342,16 +425,22 @@ export function StudentProfileView({
                     <FileCheck className="h-5 w-5 text-[#2563EB]" />
                     <div>
                       <div className="text-xs font-bold text-slate-800">
-                        {resume.fileKey}
+                        Resume v{resume.version}
                       </div>
                       <div className="text-[11px] text-slate-400">
-                        Version {resume.version} • Uploaded {resume.createdAt}
+                        Uploaded {resume.createdAt}
                       </div>
                     </div>
                   </div>
-                  <span className="text-xs font-semibold text-[#2563EB]">
-                    Active
-                  </span>
+                  <a
+                    href={resume.fileKey}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] hover:underline"
+                  >
+                    <span>View PDF</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
                 </div>
               ))
             )}

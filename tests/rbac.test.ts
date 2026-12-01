@@ -12,7 +12,9 @@ function createMockUser(role: User['role']): User {
     createdAt: new Date(),
     tokenVersion: 0,
     companyId: null,
-    passwordHash: null
+    passwordHash: null,
+    resetTokenHash: null,
+    resetTokenExpiresAt: null
   };
 }
 
