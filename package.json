@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@google/genai": "^3.7.0",
     "@upstash/ratelimit": "^2.2.3",
     "@upstash/redis": "^1.39.0",
     "class-variance-authority": "^0.7.1",
@@ -37,7 +38,7 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
-    "@types/node": "^20",
+    "@types/node": "^22.20.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.11",

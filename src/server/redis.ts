@@ -27,3 +27,21 @@ export async function checkAuthRateLimit(identifier: string): Promise<{
     const { success, remaining } = await authLimiter.limit(identifier);
     return { allowed: success, remaining }
 }
+
+const aiLimiter = redis ? new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(10, '1m'),
+    prefix: 'hiregate:ai'
+}) : null;
+
+export async function checkAiRateLimit(userId: string): Promise<{
+    allowed: boolean,
+    remaining?: number
+}> {
+    if (!aiLimiter) {
+        return { allowed: true };
+    }
+
+    const { success, remaining } = await aiLimiter.limit(userId);
+    return { allowed: success, remaining };
+}
