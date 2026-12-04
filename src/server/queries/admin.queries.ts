@@ -1,9 +1,10 @@
-import { asc, desc, eq } from 'drizzle-orm';
+import { asc, desc, eq, and } from 'drizzle-orm';
 import { db } from '../db';
 import {
   applications,
   auditLogs,
   companies,
+  driveCoordinators,
   drives,
   students,
   users,
@@ -321,5 +322,194 @@ export async function getAdminDashboardData(collegeId: string) {
     upcomingDeadlines: driveList
       .filter((d) => d.status === 'PUBLISHED')
       .slice(0, 4),
+  };
+}
+
+export async function getAdminStaffList(collegeId: string) {
+  const rows = await db.query.users.findMany({
+    where: eq(users.collegeId, collegeId),
+    orderBy: [desc(users.createdAt)],
+  });
+
+  const companyRows = await db.query.companies.findMany({
+    where: eq(companies.collegeId, collegeId),
+  });
+  const companyMap = new Map(companyRows.map((c) => [c.id, c.name]));
+
+  return rows
+    .filter((u) => u.role !== 'STUDENT')
+    .map((u) => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      companyName: u.companyId ? companyMap.get(u.companyId) ?? null : null,
+      createdAt: formatDateLabel(u.createdAt),
+    }));
+}
+
+export async function getAdminDriveDetail(collegeId: string, driveId: string) {
+  const drive = await db.query.drives.findFirst({
+    where: and(eq(drives.id, driveId), eq(drives.collegeId, collegeId)),
+    with: {
+      company: true,
+      rounds: {
+        orderBy: (r, { asc: ascFn }) => [ascFn(r.sequence)],
+      },
+      coordinators: true,
+      applications: {
+        with: {
+          student: { with: { user: true } },
+          roundResults: true,
+        },
+        orderBy: [desc(applications.appliedAt)],
+      },
+    },
+  });
+
+  if (!drive) return null;
+
+  const assignedCoordinatorIds = new Set(
+    drive.coordinators.map((c) => c.userId)
+  );
+
+  const allCoordinators = await db.query.users.findMany({
+    where: and(eq(users.collegeId, collegeId), eq(users.role, 'COORDINATOR')),
+    columns: { id: true, name: true, email: true },
+  });
+
+  return {
+    id: drive.id,
+    title: drive.title,
+    description: drive.description,
+    companyName: drive.company.name,
+    tier: drive.tier,
+    ctcFormatted: `₹ ${Number(drive.ctc).toFixed(1)} LPA`,
+    status: drive.status,
+    deadlineLabel: formatDateLabel(drive.deadline),
+    eligibilitySummary: summarizeRules(drive.eligibilityRules),
+    rounds: drive.rounds.map((r) => ({
+      id: r.id,
+      name: r.name,
+      sequence: r.sequence,
+    })),
+    coordinators: allCoordinators.map((c) => ({
+      id: c.id,
+      name: c.name,
+      email: c.email,
+      assigned: assignedCoordinatorIds.has(c.id),
+    })),
+    applicants: drive.applications.map((a) => {
+      const rrMap = new Map(a.roundResults.map((rr) => [rr.roundId, rr.result]));
+      const activeRound =
+        drive.rounds.find((r) => (rrMap.get(r.id) ?? 'PENDING') === 'PENDING') ??
+        drive.rounds[drive.rounds.length - 1];
+      return {
+        id: a.id,
+        studentUserId: a.studentId,
+        name: a.student.user.name,
+        rollNo: a.student.rollNo,
+        branch: a.student.branch,
+        cgpa: Number(a.student.cgpa),
+        status: a.status,
+        currentRound: activeRound ? activeRound.name : 'Application Review',
+        appliedOn: formatDateLabel(a.appliedAt),
+      };
+    }),
+  };
+}
+
+export async function getAdminStudentDetail(
+  collegeId: string,
+  studentUserId: string
+) {
+  const user = await db.query.users.findFirst({
+    where: and(eq(users.id, studentUserId), eq(users.collegeId, collegeId)),
+    with: {
+      student: {
+        with: {
+          resumes: { orderBy: (r, { desc: dFn }) => [dFn(r.version)] },
+          applications: {
+            with: { drive: { with: { company: true } } },
+            orderBy: [desc(applications.appliedAt)],
+          },
+        },
+      },
+    },
+  });
+
+  if (!user || !user.student) return null;
+
+  return {
+    userId: user.id,
+    name: user.name,
+    email: user.email,
+    rollNo: user.student.rollNo,
+    branch: user.student.branch,
+    batch: user.student.batch,
+    cgpa: Number(user.student.cgpa),
+    activeBacklogs: user.student.activeBacklogs,
+    tenthPercentage: user.student.tenthPercentage
+      ? `${Number(user.student.tenthPercentage).toFixed(1)}%`
+      : '—',
+    twelfthPercentage: user.student.twelfthPercentage
+      ? `${Number(user.student.twelfthPercentage).toFixed(1)}%`
+      : '—',
+    isVerified: Boolean(user.student.verifiedAt),
+    verifiedAt: user.student.verifiedAt
+      ? formatDateLabel(user.student.verifiedAt)
+      : null,
+    placementStatus: user.student.placementStatus,
+    placedTier: user.student.placedTier,
+    resumes: user.student.resumes.map((r) => ({
+      id: r.id,
+      fileKey: r.fileKey,
+      version: r.version,
+      createdAt: formatDateLabel(r.createdAt),
+    })),
+    applications: user.student.applications.map((a) => ({
+      id: a.id,
+      companyName: a.drive.company.name,
+      roleTitle: a.drive.title,
+      tier: a.drive.tier,
+      status: a.status,
+      appliedOn: formatDateLabel(a.appliedAt),
+    })),
+  };
+}
+
+export async function getAdminReportsData(collegeId: string) {
+  const [studentList, driveList, appList] = await Promise.all([
+    getAdminStudentsList(collegeId),
+    getAdminDrivesList(collegeId),
+    getAdminApplicationsList(collegeId),
+  ]);
+
+  const branchMap = new Map<
+    string,
+    { branch: string; total: number; verified: number; placed: number }
+  >();
+  for (const s of studentList) {
+    const entry = branchMap.get(s.branch) ?? {
+      branch: s.branch,
+      total: 0,
+      verified: 0,
+      placed: 0,
+    };
+    entry.total += 1;
+    if (s.isVerified) entry.verified += 1;
+    if (s.placementStatus === 'PLACED') entry.placed += 1;
+    branchMap.set(s.branch, entry);
+  }
+
+  return {
+    totalStudents: studentList.length,
+    verifiedStudents: studentList.filter((s) => s.isVerified).length,
+    placedStudents: studentList.filter((s) => s.placementStatus === 'PLACED')
+      .length,
+    totalDrives: driveList.length,
+    totalApplications: appList.length,
+    branchStats: Array.from(branchMap.values()),
+    csvRows: appList,
   };
 }

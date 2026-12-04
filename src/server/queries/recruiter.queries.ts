@@ -1,6 +1,6 @@
 import { desc, eq, and } from 'drizzle-orm';
 import { db } from '../db';
-import { companies, drives } from '../db/schema';
+import { applications, companies, drives, users } from '../db/schema';
 import { getCurrentUser } from '../auth/session';
 
 export interface RecruiterCandidateItem {
@@ -124,5 +124,77 @@ export async function getRecruiterWorkspaceData(
     companyWebsite: company?.website ?? null,
     drives: formattedDrives,
     candidates,
+  };
+}
+
+export async function getRecruiterCandidateDetail(
+  collegeId: string,
+  companyId: string | null,
+  studentUserId: string
+) {
+  const user = await db.query.users.findFirst({
+    where: and(eq(users.id, studentUserId), eq(users.collegeId, collegeId)),
+    with: {
+      student: {
+        with: {
+          resumes: { orderBy: (r, { desc: dFn }) => [dFn(r.version)] },
+          applications: {
+            with: { drive: { with: { company: true } } },
+            orderBy: [desc(applications.appliedAt)],
+          },
+        },
+      },
+    },
+  });
+
+  if (!user || !user.student) return null;
+
+  const scopedApps = companyId
+    ? user.student.applications.filter((a) => a.drive.companyId === companyId)
+    : user.student.applications;
+
+  if (companyId && scopedApps.length === 0) {
+    return null;
+  }
+
+  return {
+    userId: user.id,
+    name: user.name,
+    email: user.email,
+    rollNo: user.student.rollNo,
+    branch: user.student.branch,
+    batch: user.student.batch,
+    cgpa: Number(user.student.cgpa),
+    activeBacklogs: user.student.activeBacklogs,
+    tenthPercentage: user.student.tenthPercentage
+      ? `${Number(user.student.tenthPercentage).toFixed(1)}%`
+      : '—',
+    twelfthPercentage: user.student.twelfthPercentage
+      ? `${Number(user.student.twelfthPercentage).toFixed(1)}%`
+      : '—',
+    isVerified: Boolean(user.student.verifiedAt),
+    resumes: user.student.resumes.map((r) => ({
+      id: r.id,
+      version: r.version,
+      fileUrl: r.fileKey,
+      createdAt: r.createdAt.toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      }),
+    })),
+    applications: scopedApps.map((a) => ({
+      id: a.id,
+      driveId: a.driveId,
+      driveTitle: a.drive.title,
+      companyName: a.drive.company.name,
+      tier: a.drive.tier,
+      status: a.status,
+      appliedOn: a.appliedAt.toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      }),
+    })),
   };
 }

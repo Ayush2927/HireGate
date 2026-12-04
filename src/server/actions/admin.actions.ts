@@ -1,10 +1,12 @@
 'use server';
 
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { db } from '../db';
-import { auditLogs, companies } from '../db/schema';
+import { auditLogs, companies, driveCoordinators, users } from '../db/schema';
+import { isAllowedCollegeDomain } from '../auth/config';
+import { hashPassword } from '../auth/password';
 import { authorize } from '../auth/rbac';
 import { getCurrentUser } from '../auth/session';
 import { createDrive, publishDrive } from '../services/drive.service';
@@ -149,4 +151,130 @@ export async function createAndPublishDriveAction(input: {
   revalidatePath('/student/dashboard');
   revalidatePath('/student/drives');
   return { success: true as const, driveId: createRes.drive.id };
+}
+
+const createStaffSchema = z.object({
+  name: z.string().trim().min(2, 'Full name is required.'),
+  email: z.string().trim().toLowerCase().email('Enter a valid email address.'),
+  password: z.string().min(6, 'Password must be at least 6 characters.'),
+  role: z.enum(['COORDINATOR', 'RECRUITER', 'ADMIN']),
+  companyId: z.string().uuid().optional().or(z.literal('')),
+});
+
+/**
+ * Admin-only account provisioning for Coordinator, Recruiter (linked to companyId), or Admin.
+ */
+export async function createStaffUserAction(input: {
+  name: string;
+  email: string;
+  password: string;
+  role: 'COORDINATOR' | 'RECRUITER' | 'ADMIN';
+  companyId?: string;
+}) {
+  const actor = await getCurrentUser();
+  if (!actor || actor.role !== 'ADMIN') {
+    return {
+      success: false as const,
+      error: 'Only Admins can provision staff or recruiter accounts.',
+    };
+  }
+
+  const parsed = createStaffSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false as const,
+      error: parsed.error.issues[0]?.message ?? 'Invalid user details.',
+    };
+  }
+
+  const { name, email, password, role, companyId } = parsed.data;
+
+  if (role !== 'RECRUITER' && !isAllowedCollegeDomain(email)) {
+    const domain = process.env.COLLEGE_EMAIL_DOMAIN || 'college.edu';
+    return {
+      success: false as const,
+      error: `${role} accounts must use an @${domain} email.`,
+    };
+  }
+
+  if (role === 'RECRUITER' && !companyId) {
+    return {
+      success: false as const,
+      error: 'Please select a company for this Recruiter account.',
+    };
+  }
+
+  const existing = await db.query.users.findFirst({
+    where: eq(users.email, email),
+  });
+  if (existing) {
+    return {
+      success: false as const,
+      error: 'An account with this email already exists.',
+    };
+  }
+
+  const [created] = await db.transaction(async (tx) => {
+    const [newUser] = await tx
+      .insert(users)
+      .values({
+        collegeId: actor.collegeId,
+        companyId: role === 'RECRUITER' ? companyId! : null,
+        email,
+        name,
+        passwordHash: hashPassword(password),
+        role,
+        tokenVersion: 0,
+      })
+      .returning();
+
+    await tx.insert(auditLogs).values({
+      actorId: actor.id,
+      entity: 'user',
+      entityId: newUser.id,
+      action: 'PROVISION_USER',
+      diff: { email: newUser.email, role: newUser.role, companyId: newUser.companyId },
+    });
+
+    return [newUser];
+  });
+
+  revalidatePath('/admin/settings');
+  revalidatePath('/admin/audit-logs');
+  return { success: true as const, userId: created.id };
+}
+
+/**
+ * Assign or unassign a Coordinator to a specific drive.
+ */
+export async function toggleDriveCoordinatorAction(input: {
+  driveId: string;
+  userId: string;
+  assign: boolean;
+}) {
+  const actor = await getCurrentUser();
+  if (!actor || actor.role !== 'ADMIN') {
+    return { success: false as const, error: 'Unauthorized.' };
+  }
+
+  if (input.assign) {
+    await db
+      .insert(driveCoordinators)
+      .values({ driveId: input.driveId, userId: input.userId })
+      .onConflictDoNothing();
+  } else {
+    await db
+      .delete(driveCoordinators)
+      .where(
+        and(
+          eq(driveCoordinators.driveId, input.driveId),
+          eq(driveCoordinators.userId, input.userId)
+        )
+      );
+  }
+
+  revalidatePath(`/admin/drives/${input.driveId}`);
+  revalidatePath('/coordinator/drives');
+  revalidatePath('/coordinator/rounds');
+  return { success: true as const };
 }

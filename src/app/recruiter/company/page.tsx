@@ -1,125 +1,146 @@
+import React from "react";
 import Link from "next/link";
-import { Building2, Globe, Mail, MapPin, ShieldCheck, Briefcase, ArrowRight } from "lucide-react";
+import { redirect } from "next/navigation";
+import { Building2, ExternalLink, Briefcase, Users, Award } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
-import { DEMO_DRIVES } from "@/lib/demo-data";
+import {
+  getRecruiterWorkspaceData,
+  requireRecruiterUser,
+} from "@/server/queries/recruiter.queries";
 
-export default function RecruiterCompanyProfilePage() {
-  const googleDrives = DEMO_DRIVES.filter((d) => d.companyName === "Google");
+export default async function RecruiterCompanyPage() {
+  const user = await requireRecruiterUser();
+  if (!user) {
+    redirect("/login");
+  }
+
+  const data = await getRecruiterWorkspaceData(user.collegeId, user.companyId);
+
+  const totalApplicants = data.drives.reduce((acc, d) => acc + d.applicantCount, 0);
+  const totalOffered = data.drives.reduce((acc, d) => acc + d.offeredCount, 0);
 
   return (
     <AppShell
       initialRole="RECRUITER"
       pageTitle="Company Profile"
-      searchPlaceholder="Search drives or contacts..."
     >
       <div className="space-y-6">
         <div className="rounded-xl border border-slate-200 bg-white p-6">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-4">
-              <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-blue-50 text-xl font-bold text-blue-600">
-                G
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-900 text-white">
+                <Building2 className="h-6 w-6" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-xl font-bold text-slate-900">Google</h1>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    Verified Partner
-                  </span>
-                </div>
+                <h2 className="text-lg font-semibold text-slate-900">
+                  {data.companyName ?? "Campus Recruiting Partner"}
+                </h2>
                 <p className="mt-0.5 text-sm text-slate-500">
-                  Campus Recruitment 2026 · Engineering &amp; Product Hiring
+                  Signed in as {user.name} ({user.email})
                 </p>
+                {data.companyWebsite && (
+                  <a
+                    href={data.companyWebsite}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-700"
+                  >
+                    <span>{data.companyWebsite}</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                )}
               </div>
             </div>
-            <Link
-              href="/recruiter/drives"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
-            >
-              View Active Drives
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
 
-          <div className="mt-6 grid gap-4 border-t border-slate-100 pt-5 sm:grid-cols-3">
-            <div className="flex items-center gap-2.5 text-sm text-slate-600">
-              <MapPin className="h-4 w-4 text-slate-400" />
-              <span>Bengaluru &amp; Hyderabad, India</span>
-            </div>
-            <div className="flex items-center gap-2.5 text-sm text-slate-600">
-              <Globe className="h-4 w-4 text-slate-400" />
-              <span>careers.google.com</span>
-            </div>
-            <div className="flex items-center gap-2.5 text-sm text-slate-600">
-              <Mail className="h-4 w-4 text-slate-400" />
-              <span>rajiv.mehta@google.com</span>
+            <div className="flex gap-6 text-right">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                  Active Drives
+                </p>
+                <p className="mt-1 text-2xl font-semibold text-slate-900">
+                  {data.drives.length}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                  Applicants
+                </p>
+                <p className="mt-1 text-2xl font-semibold text-slate-900">
+                  {totalApplicants}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                  Offers Made
+                </p>
+                <p className="mt-1 text-2xl font-semibold text-emerald-600">
+                  {totalOffered}
+                </p>
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="rounded-xl border border-slate-200 bg-white p-6 lg:col-span-2">
-            <div className="flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-blue-600" />
-              <h2 className="text-sm font-semibold text-slate-900">
-                Organization Overview
-              </h2>
+        <div className="rounded-xl border border-slate-200 bg-white">
+          <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+            <h3 className="text-base font-semibold text-slate-900">
+              Campus Placement Drives
+            </h3>
+            <Link
+              href="/recruiter/dashboard"
+              className="text-sm font-medium text-blue-600 hover:text-blue-700"
+            >
+              Open Candidate Workspace →
+            </Link>
+          </div>
+
+          {data.drives.length === 0 ? (
+            <div className="px-6 py-12 text-center text-sm text-slate-500">
+              No placement drives found for your company yet.
             </div>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600">
-              Google University Recruiting partners with campus Training &amp; Placement
-              Offices through HireGate to manage structured eligibility screening,
-              transparent round evaluations, and timely offer rollouts across B.Tech
-              and M.Tech cohorts.
-            </p>
-            <div className="mt-6 space-y-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Active Campus Drives
-              </h3>
-              {googleDrives.map((drive) => (
+          ) : (
+            <div className="divide-y divide-slate-200">
+              {data.drives.map((drive) => (
                 <div
                   key={drive.id}
-                  className="flex items-center justify-between rounded-lg border border-slate-200 p-4"
+                  className="flex flex-wrap items-center justify-between gap-4 px-6 py-4"
                 >
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
-                      {drive.title}
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {drive.ctcFormatted} · Min CGPA {drive.criteria.minCgpa.toFixed(1)} ·{" "}
-                      {drive.criteria.branches.join(", ")}
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2.5">
+                      <Briefcase className="h-4 w-4 text-slate-400" />
+                      <span className="font-medium text-slate-900">
+                        {drive.title}
+                      </span>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                        {drive.tier}
+                      </span>
+                      <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                        {drive.status}
+                      </span>
+                    </div>
+                    <p className="text-sm text-slate-500">
+                      {drive.companyName} · {drive.ctcFormatted} · Deadline:{" "}
+                      {drive.deadlineLabel}
                     </p>
                   </div>
-                  <Link
-                    href={`/recruiter/drives/${drive.id}`}
-                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    Manage
-                  </Link>
+
+                  <div className="flex items-center gap-6 text-sm text-slate-600">
+                    <div className="flex items-center gap-1.5">
+                      <Users className="h-4 w-4 text-slate-400" />
+                      <span>{drive.applicantCount} applied</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Award className="h-4 w-4 text-emerald-500" />
+                      <span>
+                        {drive.shortlistedCount} shortlisted · {drive.offeredCount}{" "}
+                        offered
+                      </span>
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-6">
-            <div className="flex items-center gap-2">
-              <Briefcase className="h-4 w-4 text-blue-600" />
-              <h2 className="text-sm font-semibold text-slate-900">
-                Recruiting Team Contacts
-              </h2>
-            </div>
-            <div className="mt-4 space-y-4">
-              <div className="rounded-lg bg-slate-50 p-3.5">
-                <p className="text-sm font-semibold text-slate-900">Rajiv Mehta</p>
-                <p className="text-xs text-slate-500">Lead University Recruiter</p>
-                <p className="mt-1 text-xs text-blue-600">rajiv.mehta@google.com</p>
-              </div>
-              <div className="rounded-lg bg-slate-50 p-3.5">
-                <p className="text-sm font-semibold text-slate-900">Ananya Krishnan</p>
-                <p className="text-xs text-slate-500">Technical Panel Coordinator</p>
-                <p className="mt-1 text-xs text-blue-600">ananya.k@google.com</p>
-              </div>
-            </div>
-          </div>
+          )}
         </div>
       </div>
     </AppShell>

@@ -1,87 +1,179 @@
 import React from "react";
 import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { ArrowLeft, CheckCircle2, FileText, ExternalLink } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
-import { ArrowLeft, ShieldCheck, FileText, CheckCircle2 } from "lucide-react";
-import { DEMO_STUDENTS } from "@/lib/demo-data";
-
-export function generateStaticParams() {
-  return DEMO_STUDENTS.map((s) => ({ id: s.id }));
-}
+import {
+  getRecruiterCandidateDetail,
+  requireRecruiterUser,
+} from "@/server/queries/recruiter.queries";
 
 export default async function RecruiterCandidateDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const user = await requireRecruiterUser();
+  if (!user) {
+    redirect("/login");
+  }
+
   const { id } = await params;
-  const student = DEMO_STUDENTS.find((s) => s.id === id) ?? DEMO_STUDENTS[1];
+  const detail = await getRecruiterCandidateDetail(
+    user.collegeId,
+    user.companyId,
+    id
+  );
+
+  if (!detail) {
+    notFound();
+  }
 
   return (
-    <AppShell initialRole="RECRUITER" pageTitle={student.name}>
-      <div className="space-y-6 max-w-4xl">
+    <AppShell
+      initialRole="RECRUITER"
+      pageTitle={detail.name}
+    >
+      <div className="space-y-6">
         <Link
-          href="/recruiter/applicants"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900"
+          href="/recruiter/dashboard"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Applicants
+          <ArrowLeft className="h-4 w-4" />
+          Back to Candidate Pipeline
         </Link>
 
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="text-xs font-mono font-semibold text-[#2563EB]">
-              {student.rollNo} • {student.branch} • Batch {student.batch}
+        <div className="rounded-xl border border-slate-200 bg-white p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-xl font-semibold text-slate-900">
+                  {detail.name}
+                </h2>
+                {detail.isVerified && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    TPO Verified
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-sm text-slate-500">
+                {detail.email} · Roll No: {detail.rollNo} · {detail.branch}
+              </p>
             </div>
-            <h1 className="text-xl font-bold text-[#0F172A] mt-0.5">
-              {student.name}
-            </h1>
-            <div className="text-xs text-slate-500 mt-0.5">{student.email}</div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 text-xs font-bold self-start sm:self-auto">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            TPO Verified Profile
-          </span>
+          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                CGPA
+              </p>
+              <p className="mt-1 text-xl font-semibold text-slate-900">
+                {detail.cgpa.toFixed(2)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                Active Backlogs
+              </p>
+              <p className="mt-1 text-xl font-semibold text-slate-900">
+                {detail.activeBacklogs}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                10th Marks
+              </p>
+              <p className="mt-1 text-xl font-semibold text-slate-900">
+                {detail.tenthPercentage}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                12th Marks
+              </p>
+              <p className="mt-1 text-xl font-semibold text-slate-900">
+                {detail.twelfthPercentage}
+              </p>
+            </div>
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="bg-white p-4 rounded-xl border border-[#E2E8F0]">
-            <div className="text-xs text-slate-500">CGPA</div>
-            <div className="text-xl font-bold font-mono text-emerald-700 mt-1">
-              {student.cgpa.toFixed(2)}
-            </div>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="rounded-xl border border-slate-200 bg-white p-6">
+            <h3 className="text-base font-semibold text-slate-900">
+              Uploaded Resumes
+            </h3>
+            {detail.resumes.length === 0 ? (
+              <p className="mt-3 text-sm text-slate-500">
+                No resume PDF uploaded yet.
+              </p>
+            ) : (
+              <ul className="mt-4 space-y-3">
+                {detail.resumes.map((r) => (
+                  <li
+                    key={r.id}
+                    className="flex items-center justify-between rounded-lg border border-slate-200 px-4 py-3"
+                  >
+                    <div className="flex items-center gap-3">
+                      <FileText className="h-4 w-4 text-slate-400" />
+                      <div>
+                        <p className="text-sm font-medium text-slate-900">
+                          Resume v{r.version}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          Uploaded {r.createdAt}
+                        </p>
+                      </div>
+                    </div>
+                    <a
+                      href={r.fileUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-700"
+                    >
+                      View PDF
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-          <div className="bg-white p-4 rounded-xl border border-[#E2E8F0]">
-            <div className="text-xs text-slate-500">Active Backlogs</div>
-            <div className="text-xl font-bold font-mono text-slate-900 mt-1">
-              {student.activeBacklogs}
-            </div>
-          </div>
-          <div className="bg-white p-4 rounded-xl border border-[#E2E8F0]">
-            <div className="text-xs text-slate-500">10th Score</div>
-            <div className="text-xl font-bold font-mono text-slate-900 mt-1">
-              {student.tenthPct}%
-            </div>
-          </div>
-          <div className="bg-white p-4 rounded-xl border border-[#E2E8F0]">
-            <div className="text-xs text-slate-500">12th Score</div>
-            <div className="text-xl font-bold font-mono text-slate-900 mt-1">
-              {student.twelfthPct}%
-            </div>
-          </div>
-        </div>
 
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-5 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2.5 text-slate-700">
-            <FileText className="h-4 w-4 text-[#2563EB]" />
-            <span className="font-mono font-semibold">{student.resumeName}</span>
+          <div className="rounded-xl border border-slate-200 bg-white p-6">
+            <h3 className="text-base font-semibold text-slate-900">
+              Drive Applications
+            </h3>
+            {detail.applications.length === 0 ? (
+              <p className="mt-3 text-sm text-slate-500">
+                No matching applications found.
+              </p>
+            ) : (
+              <ul className="mt-4 space-y-3">
+                {detail.applications.map((app) => (
+                  <li
+                    key={app.id}
+                    className="flex items-center justify-between rounded-lg border border-slate-200 px-4 py-3"
+                  >
+                    <div>
+                      <p className="text-sm font-medium text-slate-900">
+                        {app.driveTitle}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {app.companyName} · Applied {app.appliedOn}
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                      {app.status}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-          <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-            <CheckCircle2 className="h-3.5 w-3.5" /> Verified Resume Snapshot
-          </span>
         </div>
       </div>
     </AppShell>
   );
 }
-
