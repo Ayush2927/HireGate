@@ -9,17 +9,30 @@ import {
   CheckCircle2,
   Cpu,
   Plus,
+  Sparkles,
   Trash2,
   Users,
   AlertCircle,
 } from "lucide-react";
-import { createAndPublishDriveAction } from "@/server/actions/admin.actions";
+import {
+  createAndPublishDriveAction,
+  parseDriveBriefWithAiAction,
+} from "@/server/actions/admin.actions";
 import type {
   AdminCompanyItem,
   AdminStudentItem,
 } from "@/server/queries/admin.queries";
 
-const ALL_BRANCHES = ["CSE", "ECE", "IT", "MECH"] as const;
+const ALL_BRANCHES = [
+  { code: "CSE", label: "Computer Science & Engineering (CSE)" },
+  { code: "ECE", label: "Electronics & Communication Engineering (ECE)" },
+  { code: "EE", label: "Electrical Engineering (EE)" },
+  { code: "IT", label: "Information Technology (IT)" },
+  { code: "MECH", label: "Mechanical Engineering (MECH)" },
+  { code: "CIVIL", label: "Civil Engineering (CIVIL)" },
+  { code: "CE", label: "Computer Engineering (CE)" },
+  { code: "CHEMICAL", label: "Chemical Engineering (CHEMICAL)" },
+] as const;
 
 export function AdminCreateDriveView({
   companies,
@@ -56,6 +69,29 @@ export function AdminCreateDriveView({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [published, setPublished] = useState(false);
+  const [rawJd, setRawJd] = useState("");
+  const [aiParsing, setAiParsing] = useState(false);
+
+  const handleAiAutoFill = async () => {
+    setErrorMsg(null);
+    setAiParsing(true);
+    const res = await parseDriveBriefWithAiAction(rawJd);
+    setAiParsing(false);
+
+    if (!res.success) {
+      setErrorMsg(res.error);
+      return;
+    }
+
+    setTitle(res.data.title);
+    setDescription(res.data.description);
+    setTier(res.data.tier);
+    setCtc(String(res.data.ctc));
+    setMinCgpa(res.data.minCgpa);
+    setMaxBacklogs(res.data.maxBacklogs);
+    setSelectedBranches(res.data.allowedBranches);
+    setRounds(res.data.rounds);
+  };
 
   const toggleBranch = (branch: string) => {
     setSelectedBranches((prev) =>
@@ -159,6 +195,34 @@ export function AdminCreateDriveView({
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 space-y-5">
+            <div className="bg-white rounded-xl border border-blue-200 p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#0F172A]">
+                  <Sparkles className="h-4 w-4 text-[#2563EB]" />
+                  <span>AI JD Copilot</span>
+                </div>
+                <span className="text-[11px] font-medium text-slate-500">
+                  Gemini 2.5 Flash
+                </span>
+              </div>
+              <textarea
+                rows={3}
+                value={rawJd}
+                onChange={(e) => setRawJd(e.target.value)}
+                placeholder="Paste a recruiter email or Job Description here to auto-fill role, CTC, eligibility cutoffs, and rounds..."
+                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs focus:border-[#2563EB] focus:bg-white focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={aiParsing || !rawJd.trim()}
+                onClick={handleAiAutoFill}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                {aiParsing ? "Extracting Rules..." : "Auto-Fill Form"}
+              </button>
+            </div>
+
             <div className="bg-white rounded-xl border border-[#E2E8F0] p-6 space-y-4">
               <h2 className="text-sm font-bold text-[#0F172A]">
                 1. Drive &amp; Compensation Details
@@ -276,19 +340,19 @@ export function AdminCreateDriveView({
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {ALL_BRANCHES.map((branch) => {
-                    const active = selectedBranches.includes(branch);
+                    const active = selectedBranches.includes(branch.code);
                     return (
                       <button
-                        key={branch}
+                        key={branch.code}
                         type="button"
-                        onClick={() => toggleBranch(branch)}
+                        onClick={() => toggleBranch(branch.code)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
                           active
                             ? "bg-[#2563EB] text-white border-[#2563EB]"
                             : "bg-[#F8FAFC] text-slate-700 border-[#E2E8F0]"
                         }`}
                       >
-                        {branch}
+                        {branch.label}
                       </button>
                     );
                   })}
