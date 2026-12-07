@@ -11,7 +11,6 @@ import { authorize } from '../auth/rbac';
 import { getCurrentUser } from '../auth/session';
 import { createDrive, publishDrive } from '../services/drive.service';
 import { generateStructuredJson } from '../ai/gemini';
-import { generateStructuredJson } from '../ai/gemini';
 
 const createCompanySchema = z.object({
   name: z.string().trim().min(2, 'Company name is required.'),
@@ -279,50 +278,6 @@ export async function toggleDriveCoordinatorAction(input: {
   revalidatePath('/coordinator/drives');
   revalidatePath('/coordinator/rounds');
   return { success: true as const };
-}
-
-const parsedDriveSchema = z.object({
-  title: z.string().min(2),
-  description: z.string().min(5),
-  tier: z.enum(['Tier-1', 'Tier-2', 'Dream']),
-  ctc: z.number().nonnegative(),
-  minCgpa: z.number().min(0).max(10),
-  maxBacklogs: z.number().int().min(0),
-  allowedBranches: z
-    .array(z.enum(['CSE', 'ECE', 'EE', 'IT', 'MECH', 'CIVIL', 'CE', 'CHEMICAL']))
-    .min(1),
-  rounds: z.array(z.string().min(1)).min(1),
-});
-
-export async function parseDriveBriefWithAiAction(rawJdText: string) {
-  const actor = await getCurrentUser();
-  if (!actor || actor.role !== 'ADMIN') {
-    return { success: false as const, error: 'Only admins can use AI drive parsing.' };
-  }
-
-  if (rawJdText.trim().length < 20) {
-    return { success: false as const, error: 'Paste at least a short job description.' };
-  }
-
-  const prompt = `Extract campus placement drive fields from the recruiter text below.
-Return ONLY valid JSON with these exact keys:
-- "title": string (job role title)
-- "description": string (clean 2-3 sentence summary)
-- "tier": "Tier-1" | "Tier-2" | "Dream" (Dream if CTC >= 20 LPA, Tier-1 if >= 10 LPA, else Tier-2)
-- "ctc": number (in LPA, e.g. 18.5; use 8 if not mentioned)
-- "minCgpa": number (0 to 10; default 7.0 if not mentioned)
-- "maxBacklogs": integer (default 0)
-- "allowedBranches": array subset of ["CSE", "ECE", "EE", "IT", "MECH", "CIVIL", "CE", "CHEMICAL"] where CSE = Computer Science & Engineering, ECE = Electronics & Communication Engineering, EE = Electrical Engineering, IT = Information Technology, MECH = Mechanical Engineering, CIVIL = Civil Engineering, CE = Computer Engineering, CHEMICAL = Chemical Engineering (default ["CSE", "IT", "ECE"])
-- "rounds": array of interview stage names (e.g. ["Online Assessment", "Technical Interview", "HR Interview"])
-
-Recruiter Text:
-${rawJdText}`;
-
-  return generateStructuredJson({
-    userId: actor.id,
-    prompt,
-    schema: parsedDriveSchema,
-  });
 }
 
 const parsedDriveSchema = z.object({
