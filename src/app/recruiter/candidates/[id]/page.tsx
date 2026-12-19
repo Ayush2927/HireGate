@@ -7,6 +7,7 @@ import {
   getRecruiterCandidateDetail,
   requireRecruiterUser,
 } from "@/server/queries/recruiter.queries";
+import { AiBriefPanel } from "./ai-brief-panel";
 
 export default async function RecruiterCandidateDetailPage({
   params,
@@ -98,6 +99,11 @@ export default async function RecruiterCandidateDetailPage({
             </div>
           </div>
         </div>
+
+        <AiBriefPanel
+          studentUserId={detail.userId}
+          driveTitle={detail.applications[0]?.driveTitle ?? "Software Engineer"}
+        />
 
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="rounded-xl border border-slate-200 bg-white p-6">

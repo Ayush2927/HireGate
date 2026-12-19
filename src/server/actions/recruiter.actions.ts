@@ -1,12 +1,13 @@
 'use server';
 
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { db } from '../db';
-import { applications, auditLogs, students } from '../db/schema';
+import { applications, auditLogs, students, users } from '../db/schema';
 import { getCurrentUser } from '../auth/session';
 import { sendEmail } from '../email/resend';
+import { generateStructuredJson } from '../ai/gemini';
 
 const statusSchema = z.object({
   applicationId: z.string().uuid(),
@@ -100,4 +101,66 @@ export async function updateCandidateStatusAction(input: {
   revalidatePath('/student/applications');
   revalidatePath('/student/dashboard');
   return { success: true as const };
+}
+
+
+const candidateBriefSchema = z.object({
+  fitVerdict: z.enum(['STRONG_FIT', 'MODERATE_FIT', 'WEAK_FIT']),
+  summaryBullets: z.array(z.string().min(2)),
+  tailoredQuestions: z.array(z.object({
+    topic: z.string(),
+    question: z.string()
+  })).min(3)
+})
+
+export async function generateCandidateBriefAction(input: {
+  studentUserId: string,
+  driveTitle: string
+}) {
+  const actor = await getCurrentUser()
+  if (!actor || (actor.role !== 'ADMIN' && actor.role !== 'RECRUITER')) {
+    return {
+      success: false as const,
+      error: "Unauthorized"
+    }
+  }
+
+  const user = await db.query.users.findFirst({
+    where: and(
+      eq(users.id, input.studentUserId),
+      eq(users.collegeId, actor.collegeId)
+    ),
+    with: {
+      student: {
+        with: {
+          resumes: {
+            orderBy: (r, { desc: dFn }) => [dFn(r.version)],
+            limit: 1,
+          },
+        },
+      },
+    },
+  })
+
+  if (!user || !user.student) {
+    return { success: false as const, error: 'Candidate not found.' };
+  }
+
+  const latestResume = user.student.resumes[0];
+
+  const prompt = `You are assisting a technical recruiter interviewing a campus candidate for "${input.driveTitle}".
+Verified Academic Profile: Branch=${user.student.branch}, CGPA=${user.student.cgpa}, Active Backlogs=${user.student.activeBacklogs}.
+Review the attached resume (if present) and return ONLY valid JSON:
+- "fitVerdict": "STRONG_FIT" | "MODERATE_FIT" | "LOW_FIT"
+- "summaryBullets": 3 concise recruiter bullets highlighting projects, skills, and any risks
+- "tailoredQuestions": 5 objects { "topic": string, "question": string } referencing specific projects or skills from their resume`;
+
+  return generateStructuredJson({
+    userId: actor.id,
+    prompt,
+    schema: candidateBriefSchema,
+    pdfUrl: latestResume?.fileKey,
+    cacheKey: `ai:brief:${user.id}:${latestResume?.id ?? 'noresume'}:${input.driveTitle}`,
+    cacheTtlSeconds: 3600,
+  });
 }
