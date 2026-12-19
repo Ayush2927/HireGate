@@ -1,6 +1,6 @@
 'use server';
 
-import { eq } from 'drizzle-orm';
+import { eq, desc } from 'drizzle-orm';
 import { db } from '../db';
 import { resumes } from '../db/schema';
 import { getCurrentUser } from '../auth/session';
@@ -11,6 +11,8 @@ import {
   type UpsertStudentProfileInput,
 } from '../services/student.service';
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod'
+import { generateStructuredJson } from '../ai/gemini';
 
 /**
  * Server Action: Update or Create Student Profile.
@@ -106,3 +108,57 @@ export async function saveResumeAction(fileKey: string) {
   return { success: true, resume: saved };
 }
 
+const resumeAnalysisSchema = z.object({
+  overallScore: z.number().min(0).max(100),
+  summary: z.string(),
+  missingSkills: z.array(z.string()),
+  strengths: z.array(z.string()),
+  improvements: z.array(z.string())
+
+})
+
+
+export async function analyzeResumeAction(targetRoleJd?: string) {
+  const actor = await getCurrentUser()
+  if (!actor || actor.role !== 'STUDENT') {
+    return {
+      success: false as const,
+      error: "Only students can analyze resume"
+    }
+  }
+
+  const latestResume = await db.query.resumes.findFirst({
+    where: eq(resumes.studentId, actor.id),
+    orderBy: [desc(resumes.version)]
+  });
+
+  if (!latestResume) {
+    return {
+      success: false as const,
+      error: "Upload a Resume PDF first"
+    }
+  }
+
+  const cleanedTarget = targetRoleJd?.trim()
+  const targetContext = cleanedTarget
+    ? `Target Role / Job Description:\n${cleanedTarget}`
+    : 'Target Role: Software Engineer / Full-Stack Developer';
+
+  const prompt = `You are a technical campus placement reviewer. Analyze the attached student resume PDF against the target role. Make sure to be highly accurate.
+Return ONLY valid JSON:
+- "overallScore": integer 0-100
+- "summary": 2-sentence assessment
+- "strengths": 3-4 short bullet strings
+- "missingSkills": 3-4 skills or keywords to add
+- "improvements": 3-5 concrete resume bullet/formatting fixes
+${targetContext}`;
+
+  return generateStructuredJson({
+    userId: actor.id,
+    prompt,
+    schema: resumeAnalysisSchema,
+    pdfUrl: latestResume.fileKey,
+    cacheKey: cleanedTarget ? undefined : `ai:resume:${latestResume.id}:general`,
+    cacheTtlSeconds: 3600,
+  });
+}
