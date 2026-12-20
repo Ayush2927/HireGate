@@ -323,3 +323,49 @@ ${rawJdText}`;
     schema: parsedDriveSchema,
   });
 }
+
+const insightsSchema = z.object({
+  headline: z.string(),
+  insights: z.array(z.string()).min(2),
+  answer: z.string()
+
+})
+
+export async function askPlacementInsightsAction(input: {
+  question?: string
+  statsSummary: {
+    totalStudents: number,
+    verifiedStudents: number,
+    placedStudents: number,
+    totalApplications: number,
+    branchStats: { branch: string, total: number, verified: number, placed: number }[]
+  }
+}) {
+
+  const actor = await getCurrentUser();
+  if (!actor || actor.role !== 'ADMIN') {
+    return {
+      success: false as const,
+      error: "Only Admins can view AI insights"
+    }
+  }
+
+  const userQuestion = input.question?.trim() || 'Give an executive summary of placement performance, bottlenecks, and recommended actions.'
+
+  const prompt = `You are a college placement analytics advisor. Analyze these anonymized placement statistics (no student PII):
+${JSON.stringify(input.statsSummary)}
+
+User Question: ${userQuestion}
+
+Return ONLY valid JSON:
+- "headline": 1-line summary
+- "insights": 3-4 data-backed bullet points referencing exact numbers and branches
+- "answer": direct 2-3 sentence answer to the user's question`
+
+  return generateStructuredJson({
+    userId: actor.id,
+    prompt,
+    schema: insightsSchema
+  })
+
+}
