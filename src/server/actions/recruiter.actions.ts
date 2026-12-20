@@ -9,6 +9,15 @@ import { getCurrentUser } from '../auth/session';
 import { sendEmail } from '../email/resend';
 import { generateStructuredJson } from '../ai/gemini';
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 const statusSchema = z.object({
   applicationId: z.string().uuid(),
   status: z.enum([
@@ -91,7 +100,7 @@ export async function updateCandidateStatusAction(input: {
     await sendEmail({
       to: app.student.user.email,
       subject: `Offer Extended: ${app.drive.company.name} — ${app.drive.title}`,
-      html: `<p>Congratulations ${app.student.user.name}!</p><p>You have received a placement offer for <strong>${app.drive.title}</strong> at <strong>${app.drive.company.name}</strong> (${app.drive.tier}).</p>`,
+      html: `<p>Congratulations ${escapeHtml(app.student.user.name)}!</p><p>You have received a placement offer for <strong>${escapeHtml(app.drive.title)}</strong> at <strong>${escapeHtml(app.drive.company.name)}</strong> (${escapeHtml(app.drive.tier)}).</p>`,
     });
   }
 

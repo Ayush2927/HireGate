@@ -8,6 +8,7 @@ import {
   applications,
   auditLogs,
   driveRounds,
+  drives,
   notifications,
   roundResults,
 } from '../db/schema';
@@ -38,6 +39,33 @@ export async function updateRoundResultAction(input: {
   }
 
   const { applicationId, roundId, result } = parsed.data;
+
+  const appRecord = await db.query.applications.findFirst({
+    where: eq(applications.id, applicationId),
+    with: {
+      drive: {
+        with: {
+          rounds: true,
+          coordinators: true,
+        },
+      },
+    },
+  });
+
+  if (!appRecord || appRecord.drive.collegeId !== actor.collegeId) {
+    return { success: false as const, error: 'Application not found.' };
+  }
+
+  if (!appRecord.drive.rounds.some((r) => r.id === roundId)) {
+    return { success: false as const, error: 'Round does not belong to this drive.' };
+  }
+
+  if (
+    actor.role === 'COORDINATOR' &&
+    !appRecord.drive.coordinators.some((c) => c.userId === actor.id)
+  ) {
+    return { success: false as const, error: 'You are not assigned to this drive.' };
+  }
 
   await db.transaction(async (tx) => {
     const existing = await tx.query.roundResults.findFirst({
@@ -112,6 +140,22 @@ export async function postAnnouncementAction(input: {
   }
 
   authorize(actor, 'UPDATE', 'DRIVE');
+
+  const drive = await db.query.drives.findFirst({
+    where: and(eq(drives.id, input.driveId), eq(drives.collegeId, actor.collegeId)),
+    with: { coordinators: true },
+  });
+
+  if (!drive) {
+    return { success: false as const, error: 'Drive not found.' };
+  }
+
+  if (
+    actor.role === 'COORDINATOR' &&
+    !drive.coordinators.some((c) => c.userId === actor.id)
+  ) {
+    return { success: false as const, error: 'You are not assigned to this drive.' };
+  }
 
   const apps = await db.query.applications.findMany({
     where: eq(applications.driveId, input.driveId),

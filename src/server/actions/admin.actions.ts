@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { db } from '../db';
-import { auditLogs, companies, driveCoordinators, users } from '../db/schema';
+import { auditLogs, companies, driveCoordinators, drives, users } from '../db/schema';
 import { isAllowedCollegeDomain } from '../auth/config';
 import { hashPassword } from '../auth/password';
 import { authorize } from '../auth/rbac';
@@ -256,6 +256,22 @@ export async function toggleDriveCoordinatorAction(input: {
   const actor = await getCurrentUser();
   if (!actor || actor.role !== 'ADMIN') {
     return { success: false as const, error: 'Unauthorized.' };
+  }
+
+  const [drive, targetUser] = await Promise.all([
+    db.query.drives.findFirst({
+      where: and(eq(drives.id, input.driveId), eq(drives.collegeId, actor.collegeId)),
+    }),
+    db.query.users.findFirst({
+      where: and(eq(users.id, input.userId), eq(users.collegeId, actor.collegeId)),
+    }),
+  ]);
+
+  if (!drive || !targetUser) {
+    return {
+      success: false as const,
+      error: 'Drive or coordinator not found in your college.',
+    };
   }
 
   if (input.assign) {

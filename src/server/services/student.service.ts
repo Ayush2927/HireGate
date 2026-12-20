@@ -1,7 +1,8 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db } from '../db';
 import {
   students,
+  users,
   auditLogs,
   type Student,
   type User,
@@ -99,6 +100,15 @@ export async function verifyStudentProfile(
   authorize(actor, 'VERIFY_STUDENT', 'STUDENT_PROFILE');
 
   return await db.transaction(async (tx) => {
+    const [targetUser] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.id, studentUserId), eq(users.collegeId, actor.collegeId)));
+
+    if (!targetUser) {
+      return { success: false, error: 'Student profile not found.' };
+    }
+
     // 1. Fetch student
     const [student] = await tx
       .select()

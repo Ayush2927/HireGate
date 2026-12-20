@@ -13,6 +13,15 @@ function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 export async function requestPasswordResetAction(emailInput: string) {
   const email = emailInput.toLowerCase().trim();
   const rate = await checkAuthRateLimit(`reset:${email}`);
@@ -46,7 +55,7 @@ export async function requestPasswordResetAction(emailInput: string) {
   await sendEmail({
     to: user.email,
     subject: 'Reset your HireGate password',
-    html: `<p>Hi ${user.name},</p><p>Click below to reset your password (expires in 15 minutes):</p><p><a href="${resetLink}">${resetLink}</a></p>`,
+    html: `<p>Hi ${escapeHtml(user.name)},</p><p>Click below to reset your password (expires in 15 minutes):</p><p><a href="${resetLink}">${escapeHtml(resetLink)}</a></p>`,
   });
 
   return { success: true };
@@ -123,6 +132,6 @@ export async function sendDemoRequestAction(input: {
   return sendEmail({
     to: adminRecipient,
     subject: `HireGate Demo Request — ${parsed.data.college}`,
-    html: `<p><strong>Name:</strong> ${parsed.data.name}</p><p><strong>Email:</strong> ${parsed.data.email}</p><p><strong>College:</strong> ${parsed.data.college}</p><p>${parsed.data.message}</p>`,
+    html: `<p><strong>Name:</strong> ${escapeHtml(parsed.data.name)}</p><p><strong>Email:</strong> ${escapeHtml(parsed.data.email)}</p><p><strong>College:</strong> ${escapeHtml(parsed.data.college)}</p><p>${escapeHtml(parsed.data.message)}</p>`,
   });
 }

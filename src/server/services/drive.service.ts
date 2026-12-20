@@ -1,6 +1,7 @@
 import { eq, and, gte, desc } from 'drizzle-orm';
 import { db } from '../db';
 import {
+  companies,
   drives,
   driveRounds,
   applications,
@@ -48,6 +49,15 @@ export async function createDrive(
   }
 
   return await db.transaction(async (tx) => {
+    const [company] = await tx
+      .select({ id: companies.id })
+      .from(companies)
+      .where(and(eq(companies.id, data.companyId), eq(companies.collegeId, actor.collegeId)));
+
+    if (!company) {
+      return { success: false, error: 'Company not found in your college.' };
+    }
+
     // A. Insert the drive
     const [newDrive] = await tx
       .insert(drives)

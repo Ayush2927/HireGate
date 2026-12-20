@@ -306,15 +306,21 @@ export function StudentProfileView({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Branch / Department
               </label>
-              <input
-                type="text"
-                required
-                readOnly={isVerified}
+              <select
+                disabled={isVerified}
                 value={branch}
                 onChange={(e) => setBranch(e.target.value)}
-                placeholder="e.g. CSE"
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-xs text-slate-800 font-medium focus:outline-none"
-              />
+                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-xs text-slate-800 font-medium focus:outline-none disabled:opacity-75"
+              >
+                <option value="CSE">Computer Science &amp; Engineering (CSE)</option>
+                <option value="ECE">Electronics &amp; Communication Engineering (ECE)</option>
+                <option value="EE">Electrical Engineering (EE)</option>
+                <option value="IT">Information Technology (IT)</option>
+                <option value="MECH">Mechanical Engineering (MECH)</option>
+                <option value="CIVIL">Civil Engineering (CIVIL)</option>
+                <option value="CE">Computer Engineering (CE)</option>
+                <option value="CHEMICAL">Chemical Engineering (CHEMICAL)</option>
+              </select>
             </div>
 
             <div>

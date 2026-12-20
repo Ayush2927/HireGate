@@ -2,6 +2,8 @@ import { eq, and } from 'drizzle-orm';
 import { db } from '../db';
 import {
   students,
+  users,
+  resumes,
   drives,
   applications,
   auditLogs,
@@ -37,6 +39,7 @@ export type ApplyResult =
 
 const TIER_RANKS: Record<string, number> = {
   Mass: 1,
+  'Tier-2': 2,
   Standard: 2,
   'Tier-1': 3,
   Dream: 4,
@@ -162,6 +165,38 @@ export async function applyToDrive(
           message: 'Placement drive not found.',
         },
       };
+    }
+
+    const [studentUser] = await tx
+      .select({ collegeId: users.collegeId })
+      .from(users)
+      .where(eq(users.id, studentId));
+
+    if (!studentUser || drive.collegeId !== studentUser.collegeId) {
+      return {
+        success: false,
+        error: {
+          code: 'DRIVE_NOT_FOUND',
+          message: 'Placement drive not found.',
+        },
+      };
+    }
+
+    if (resumeId) {
+      const [ownedResume] = await tx
+        .select({ id: resumes.id })
+        .from(resumes)
+        .where(and(eq(resumes.id, resumeId), eq(resumes.studentId, studentId)));
+
+      if (!ownedResume) {
+        return {
+          success: false,
+          error: {
+            code: 'INELIGIBLE',
+            message: 'Selected resume does not belong to your profile.',
+          },
+        };
+      }
     }
 
     if (drive.status !== 'PUBLISHED') {
