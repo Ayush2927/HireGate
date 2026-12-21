@@ -108,9 +108,18 @@ export default async function StudentApplicationDetailPage({
             <FileText className="h-4 w-4 text-[#2563EB]" />
             <span>
               Submitted Resume:{" "}
-              <strong className="font-mono">
-                {app.resumeFileKey ?? "Profile Snapshot"}
-              </strong>
+              {app.resumeFileKey ? (
+                <a
+                  href={app.resumeFileKey}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-[#2563EB] hover:underline"
+                >
+                  View Resume PDF
+                </a>
+              ) : (
+                <strong className="font-semibold">Profile Snapshot</strong>
+              )}
             </span>
           </div>
         </div>

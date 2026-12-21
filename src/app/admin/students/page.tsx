@@ -4,14 +4,14 @@ import {
   getAdminStudentsList,
   requireAdminUser,
 } from "@/server/queries/admin.queries";
-import { AdminStudentsView } from "./students-view";
+import { AdminStudentDirectoryView } from "./directory-view";
 
-export default async function AdminVerificationDeskPage() {
+export default async function AdminStudentsDirectoryPage() {
   const admin = await requireAdminUser();
   if (!admin) {
     redirect("/login");
   }
 
   const students = await getAdminStudentsList(admin.collegeId);
-  return <AdminStudentsView initialStudents={students} />;
+  return <AdminStudentDirectoryView initialStudents={students} />;
 }

@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { signOutAction } from "@/server/actions/auth.actions";
 import {
@@ -13,8 +13,8 @@ import {
   LogOut,
   User,
   Settings,
+  KeyRound,
   CheckCircle2,
-  Clock,
 } from "lucide-react";
 import { ROLE_NAV_CONFIG, UserRole } from "./sidebar";
 
@@ -39,29 +39,12 @@ const ROLE_ROUTES: Record<UserRole, string> = {
   COORDINATOR: "/coordinator/dashboard",
 };
 
-const DEMO_NOTIFICATIONS = [
-  {
-    id: "n1",
-    title: "Google — Online Assessment",
-    description: "Shortlist released for Round 1. Check schedule.",
-    time: "12m ago",
-    unread: true,
-  },
-  {
-    id: "n2",
-    title: "Academic Passport Verified",
-    description: "Your CGPA (8.74) was locked by Dr. Priya Sharma.",
-    time: "2h ago",
-    unread: true,
-  },
-  {
-    id: "n3",
-    title: "Microsoft SDE Intern",
-    description: "Application deadline closes in 2d 14h.",
-    time: "1d ago",
-    unread: false,
-  },
-];
+interface HeaderNotification {
+  id: string;
+  title: string;
+  description: string;
+  time: string;
+}
 
 function getBreadcrumbs(pathname: string, role: UserRole): string[] {
   const segments = pathname.split("/").filter(Boolean);
@@ -79,11 +62,26 @@ export function Header({
   searchPlaceholder,
   onOpenMobileMenu,
 }: HeaderProps) {
-  const router = useRouter();
   const pathname = usePathname();
   const { data: session } = useSession();
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [notifications, setNotifications] = useState<HeaderNotification[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/notifications")
+      .then((res) => (res.ok ? res.json() : { notifications: [] }))
+      .then((data: { notifications?: HeaderNotification[] }) => {
+        if (active && Array.isArray(data.notifications)) {
+          setNotifications(data.notifications);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
 
   const fallbackUser = ROLE_NAV_CONFIG[currentRole].defaultUser;
   const displayName = session?.user?.name || fallbackUser.name;
@@ -103,11 +101,6 @@ export function Header({
   };
   const placeholder = searchPlaceholder ?? ROLE_PLACEHOLDERS[currentRole];
   const breadcrumbs = getBreadcrumbs(pathname, currentRole);
-
-  const handlePortalSwitch = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const nextRole = e.target.value as UserRole;
-    router.push(ROLE_ROUTES[nextRole]);
-  };
 
   return (
     <header className="h-14 border-b border-[#E2E8F0] bg-white px-4 lg:px-6 flex items-center justify-between gap-4 shrink-0 relative z-30">
@@ -159,21 +152,8 @@ export function Header({
         </div>
       </div>
 
-      {/* ── Right: Role Switcher, Notifications, Avatar Dropdown ───────── */}
+      {/* ── Right: Notifications, Avatar Dropdown ──────────────────────── */}
       <div className="flex items-center gap-2.5 shrink-0">
-        {/* Demo Role Switcher */}
-        <select
-          aria-label="Switch active demo portal"
-          value={currentRole}
-          onChange={handlePortalSwitch}
-          className="hidden sm:block text-xs font-medium text-slate-700 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 py-1.5 hover:border-slate-300 focus:border-[#2563EB] focus:outline-none cursor-pointer"
-        >
-          <option value="STUDENT">Student Portal</option>
-          <option value="ADMIN">Admin / TPO Portal</option>
-          <option value="RECRUITER">Recruiter Portal</option>
-          <option value="COORDINATOR">Coordinator Portal</option>
-        </select>
-
         {/* Notifications Popover */}
         <div className="relative">
           <button
@@ -186,7 +166,9 @@ export function Header({
             className="relative rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition"
           >
             <Bell className="h-4 w-4" />
-            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#F43F5E] ring-2 ring-white" />
+            {notifications.length > 0 && (
+              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#F43F5E] ring-2 ring-white" />
+            )}
           </button>
 
           {notifOpen && (
@@ -196,34 +178,47 @@ export function Header({
                   Notifications
                 </span>
                 <span className="text-[10px] font-semibold text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded-full">
-                  2 Unread
+                  {notifications.length} Recent
                 </span>
               </div>
               <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
-                {DEMO_NOTIFICATIONS.map((n) => (
-                  <div
-                    key={n.id}
-                    className="p-3 hover:bg-slate-50 transition flex items-start gap-2.5"
-                  >
-                    {n.unread ? (
+                {notifications.length === 0 ? (
+                  <div className="p-4 text-center text-xs text-slate-500">
+                    No notifications yet.
+                  </div>
+                ) : (
+                  notifications.map((n) => (
+                    <div
+                      key={n.id}
+                      className="p-3 hover:bg-slate-50 transition flex items-start gap-2.5"
+                    >
                       <CheckCircle2 className="h-4 w-4 text-[#2563EB] shrink-0 mt-0.5" />
-                    ) : (
-                      <Clock className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-semibold text-slate-900">
-                        {n.title}
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        {n.description}
-                      </div>
-                      <div className="text-[10px] text-slate-400 mt-1 font-mono">
-                        {n.time}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold text-slate-900">
+                          {n.title}
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          {n.description}
+                        </div>
+                        <div className="text-[10px] text-slate-400 mt-1 font-mono">
+                          {n.time}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
+              {currentRole === "STUDENT" && (
+                <div className="border-t border-slate-100 p-2 text-center bg-slate-50/70">
+                  <Link
+                    href="/student/notifications"
+                    onClick={() => setNotifOpen(false)}
+                    className="text-xs font-semibold text-[#2563EB] hover:underline"
+                  >
+                    View all notifications →
+                  </Link>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -239,7 +234,10 @@ export function Header({
             aria-label="User menu"
             className="flex items-center gap-2 rounded-lg p-1 hover:bg-slate-100 transition"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2563EB] text-white text-xs font-bold shadow-2xs">
+            <div
+              suppressHydrationWarning
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2563EB] text-white text-xs font-bold shadow-2xs"
+            >
               {user.avatarText}
             </div>
           </button>
@@ -247,10 +245,16 @@ export function Header({
           {profileOpen && (
             <div className="absolute right-0 mt-2 w-56 rounded-xl border border-[#E2E8F0] bg-white shadow-lg overflow-hidden z-50">
               <div className="px-4 py-3 border-b border-slate-100">
-                <div className="text-xs font-bold text-slate-900">
+                <div
+                  suppressHydrationWarning
+                  className="text-xs font-bold text-slate-900"
+                >
                   {user.name}
                 </div>
-                <div className="text-[11px] text-slate-500 truncate">
+                <div
+                  suppressHydrationWarning
+                  className="text-[11px] text-slate-500 truncate"
+                >
                   {user.email}
                 </div>
                 <div className="text-[10px] font-semibold text-[#2563EB] mt-1">
@@ -287,6 +291,14 @@ export function Header({
                 >
                   <Settings className="h-3.5 w-3.5 text-slate-400" />
                   Settings
+                </Link>
+                <Link
+                  href="/forgot-password"
+                  onClick={() => setProfileOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-100"
+                >
+                  <KeyRound className="h-3.5 w-3.5 text-slate-400" />
+                  Reset Password
                 </Link>
                 <div className="border-t border-slate-100 my-1" />
                 <form action={signOutAction}>

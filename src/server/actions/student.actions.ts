@@ -1,8 +1,8 @@
 'use server';
 
-import { eq, desc } from 'drizzle-orm';
+import { and, eq, desc } from 'drizzle-orm';
 import { db } from '../db';
-import { resumes } from '../db/schema';
+import { applications, resumes } from '../db/schema';
 import { getCurrentUser } from '../auth/session';
 import {
   getStudentProfile,
@@ -161,4 +161,37 @@ ${targetContext}`;
     cacheKey: cleanedTarget ? undefined : `ai:resume:${latestResume.id}:general`,
     cacheTtlSeconds: 3600,
   });
+}
+
+export async function deleteResumeAction(resumeId: string) {
+  const actor = await getCurrentUser();
+  if (!actor || actor.role !== 'STUDENT') {
+    return { success: false as const, error: 'Only students can delete resumes.' };
+  }
+
+  const owned = await db.query.resumes.findFirst({
+    where: and(eq(resumes.id, resumeId), eq(resumes.studentId, actor.id)),
+  });
+
+  if (!owned) {
+    return { success: false as const, error: 'Resume not found.' };
+  }
+
+  const linkedApp = await db.query.applications.findFirst({
+    where: eq(applications.resumeId, resumeId),
+  });
+
+  if (linkedApp) {
+    return {
+      success: false as const,
+      error: 'This resume is attached to a submitted application and cannot be deleted.',
+    };
+  }
+
+  await db.delete(resumes).where(eq(resumes.id, resumeId));
+
+  revalidatePath('/student/profile');
+  revalidatePath('/student/dashboard');
+  revalidatePath('/student/drives');
+  return { success: true as const };
 }

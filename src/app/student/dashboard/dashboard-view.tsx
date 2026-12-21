@@ -150,7 +150,7 @@ export function StudentDashboardView({
                 >
                   {resumes.map((r) => (
                     <option key={r.id} value={r.id} className="text-slate-900">
-                      {r.fileKey} (v{r.version})
+                      Resume v{r.version} ({r.createdAt})
                     </option>
                   ))}
                 </select>

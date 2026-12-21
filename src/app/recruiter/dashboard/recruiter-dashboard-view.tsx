@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { Search, CheckCircle2, XCircle, Award, AlertCircle } from "lucide-react";
@@ -178,9 +179,12 @@ export function RecruiterDashboardView({
                         className="hover:bg-slate-50/60 transition"
                       >
                         <td className="py-3 px-4">
-                          <div className="font-bold text-slate-900">
+                          <Link
+                            href={`/recruiter/candidates/${c.studentUserId}`}
+                            className="font-bold text-slate-900 hover:text-[#2563EB] hover:underline"
+                          >
                             {c.name}
-                          </div>
+                          </Link>
                           <div className="text-[11px] text-slate-400">
                             {c.email}
                           </div>

@@ -15,9 +15,11 @@ import {
   Upload,
   ExternalLink,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import {
   analyzeResumeAction,
+  deleteResumeAction,
   saveResumeAction,
   updateProfileAction,
 } from "@/server/actions/student.actions";
@@ -65,6 +67,7 @@ export function StudentProfileView({
   const [uploadingResume, setUploadingResume] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [targetRole, setTargetRole] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
   const [analysis, setAnalysis] = useState<{
@@ -74,6 +77,22 @@ export function StudentProfileView({
     missingSkills: string[];
     improvements: string[];
   } | null>(null);
+
+  const handleDeleteResume = async (resumeId: string) => {
+    setErrorMsg(null);
+    setSavedMsg(null);
+    setDeletingId(resumeId);
+    const res = await deleteResumeAction(resumeId);
+    setDeletingId(null);
+
+    if (!res.success) {
+      setErrorMsg(res.error);
+      return;
+    }
+
+    setSavedMsg("Resume removed.");
+    router.refresh();
+  };
 
   const handleAnalyzeResume = async () => {
     setErrorMsg(null);
@@ -463,15 +482,26 @@ export function StudentProfileView({
                       </div>
                     </div>
                   </div>
-                  <a
-                    href={resume.fileKey}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] hover:underline"
-                  >
-                    <span>View PDF</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
+                  <div className="flex items-center gap-3">
+                    <a
+                      href={resume.fileKey}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] hover:underline"
+                    >
+                      <span>View PDF</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                    <button
+                      type="button"
+                      disabled={deletingId === resume.id}
+                      onClick={() => handleDeleteResume(resume.id)}
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 transition"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>{deletingId === resume.id ? "Removing..." : "Delete"}</span>
+                    </button>
+                  </div>
                 </div>
               ))
             )}

@@ -11,7 +11,7 @@ import {
   FileText,
   User,
   Award,
-  BookOpen,
+  Bell,
   Users,
   Building,
   BarChart3,
@@ -19,7 +19,6 @@ import {
   Settings,
   CalendarCheck,
   CheckCircle,
-  TrendingUp,
   Megaphone,
   ShieldCheck,
   LogOut,
@@ -57,7 +56,7 @@ export const ROLE_NAV_CONFIG: Record<
       { title: "My Applications", href: "/student/applications", icon: FileText },
       { title: "Academic Passport", href: "/student/profile", icon: User },
       { title: "Placement Status", href: "/student/placement", icon: Award },
-      { title: "Resources", href: "/student/resources", icon: BookOpen },
+      { title: "Notifications", href: "/student/notifications", icon: Bell },
       { title: "Settings", href: "/student/settings", icon: Settings },
     ],
     defaultUser: {
@@ -108,12 +107,8 @@ export const ROLE_NAV_CONFIG: Record<
   COORDINATOR: {
     portalTitle: "Coordinator Portal",
     items: [
-      { title: "Dashboard", href: "/coordinator/dashboard", icon: LayoutDashboard },
+      { title: "Round Desk", href: "/coordinator/rounds", icon: CalendarCheck },
       { title: "Assigned Drives", href: "/coordinator/drives", icon: Briefcase },
-      { title: "Interview Rounds", href: "/coordinator/rounds", icon: CalendarCheck },
-      { title: "Attendance", href: "/coordinator/attendance", icon: Users },
-      { title: "Candidate Progress", href: "/coordinator/candidates", icon: TrendingUp },
-      { title: "Results", href: "/coordinator/results", icon: CheckCircle },
       { title: "Announcements", href: "/coordinator/announcements", icon: Megaphone },
     ],
     defaultUser: {
@@ -271,15 +266,24 @@ export function Sidebar({
             collapsed ? "justify-center" : ""
           }`}
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2563EB] text-white text-xs font-bold shrink-0">
+          <div
+            suppressHydrationWarning
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2563EB] text-white text-xs font-bold shrink-0"
+          >
             {avatarText}
           </div>
           {!collapsed && (
             <div className="flex-1 min-w-0">
-              <div className="text-xs font-semibold text-white truncate">
+              <div
+                suppressHydrationWarning
+                className="text-xs font-semibold text-white truncate"
+              >
                 {displayName}
               </div>
-              <div className="text-[10px] text-slate-400 truncate">
+              <div
+                suppressHydrationWarning
+                className="text-[10px] text-slate-400 truncate"
+              >
                 {displaySubtext}
               </div>
             </div>

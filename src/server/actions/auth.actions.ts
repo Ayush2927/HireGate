@@ -6,7 +6,7 @@ import { db } from '../db';
 import { colleges, users } from '../db/schema';
 import { auth, signOut } from '../auth';
 import { isAllowedCollegeDomain } from '../auth/config';
-import { hashPassword } from '../auth/password';
+import { hashPassword, verifyPassword } from '../auth/password';
 import { checkAuthRateLimit } from '../redis';
 
 const registerSchema = z.object({
@@ -114,4 +114,47 @@ export async function signOutAction() {
   }
 
   await signOut({ redirectTo: '/login' });
+}
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required.'),
+  newPassword: z.string().min(6, 'New password must be at least 6 characters.'),
+});
+
+export async function changePasswordAction(input: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<{ success: true } | { success: false; error: string }> {
+  const session = await auth();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
+  if (!userId) {
+    return { success: false, error: 'You must be logged in.' };
+  }
+
+  const parsed = changePasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message ?? 'Invalid password input.',
+    };
+  }
+
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+  });
+  if (!user || !user.passwordHash) {
+    return { success: false, error: 'Account not found.' };
+  }
+
+  const valid = verifyPassword(parsed.data.currentPassword, user.passwordHash);
+  if (!valid) {
+    return { success: false, error: 'Current password is incorrect.' };
+  }
+
+  await db
+    .update(users)
+    .set({ passwordHash: hashPassword(parsed.data.newPassword) })
+    .where(eq(users.id, user.id));
+
+  return { success: true };
 }

@@ -194,7 +194,7 @@ export function StudentDriveDetailView({
                     >
                       {resumes.map((r) => (
                         <option key={r.id} value={r.id}>
-                          {r.fileKey} (v{r.version})
+                          Resume v{r.version} ({r.createdAt})
                         </option>
                       ))}
                     </select>
