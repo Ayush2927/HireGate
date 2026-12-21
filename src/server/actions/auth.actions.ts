@@ -8,6 +8,7 @@ import { auth, signOut } from '../auth';
 import { isAllowedCollegeDomain } from '../auth/config';
 import { hashPassword, verifyPassword } from '../auth/password';
 import { checkAuthRateLimit } from '../redis';
+import { DEMO_READ_ONLY_ERROR, isDemoEmail } from '@/lib/demo-guard';
 
 const registerSchema = z.object({
   name: z.string().trim().min(2, 'Full name is required.'),
@@ -144,6 +145,9 @@ export async function changePasswordAction(input: {
   });
   if (!user || !user.passwordHash) {
     return { success: false, error: 'Account not found.' };
+  }
+  if (isDemoEmail(user.email)) {
+    return { success: false, error: DEMO_READ_ONLY_ERROR };
   }
 
   const valid = verifyPassword(parsed.data.currentPassword, user.passwordHash);

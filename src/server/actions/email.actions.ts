@@ -22,8 +22,16 @@ function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;');
 }
 
+import { DEMO_READ_ONLY_ERROR, isDemoEmail } from '@/lib/demo-guard';
+
 export async function requestPasswordResetAction(emailInput: string) {
   const email = emailInput.toLowerCase().trim();
+  if (isDemoEmail(email)) {
+    return {
+      success: false,
+      error: DEMO_READ_ONLY_ERROR,
+    };
+  }
   const rate = await checkAuthRateLimit(`reset:${email}`);
   if (!rate.allowed) {
     return {

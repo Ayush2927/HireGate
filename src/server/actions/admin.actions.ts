@@ -11,6 +11,7 @@ import { authorize } from '../auth/rbac';
 import { getCurrentUser } from '../auth/session';
 import { createDrive, publishDrive } from '../services/drive.service';
 import { generateStructuredJson } from '../ai/gemini';
+import { DEMO_READ_ONLY_ERROR, isDemoEmail } from '@/lib/demo-guard';
 
 const createCompanySchema = z.object({
   name: z.string().trim().min(2, 'Company name is required.'),
@@ -24,6 +25,9 @@ export async function createCompanyAction(input: {
   const actor = await getCurrentUser();
   if (!actor) {
     return { success: false as const, error: 'You must be logged in.' };
+  }
+  if (isDemoEmail(actor.email)) {
+    return { success: false as const, error: DEMO_READ_ONLY_ERROR };
   }
 
   authorize(actor, 'CREATE', 'COMPANY');
@@ -79,6 +83,9 @@ export async function createAndPublishDriveAction(input: {
   const actor = await getCurrentUser();
   if (!actor) {
     return { success: false as const, error: 'You must be logged in.' };
+  }
+  if (isDemoEmail(actor.email)) {
+    return { success: false as const, error: DEMO_READ_ONLY_ERROR };
   }
 
   authorize(actor, 'CREATE', 'DRIVE');
@@ -179,6 +186,9 @@ export async function createStaffUserAction(input: {
       error: 'Only Admins can provision staff or recruiter accounts.',
     };
   }
+  if (isDemoEmail(actor.email)) {
+    return { success: false as const, error: DEMO_READ_ONLY_ERROR };
+  }
 
   const parsed = createStaffSchema.safeParse(input);
   if (!parsed.success) {
@@ -256,6 +266,9 @@ export async function toggleDriveCoordinatorAction(input: {
   const actor = await getCurrentUser();
   if (!actor || actor.role !== 'ADMIN') {
     return { success: false as const, error: 'Unauthorized.' };
+  }
+  if (isDemoEmail(actor.email)) {
+    return { success: false as const, error: DEMO_READ_ONLY_ERROR };
   }
 
   const [drive, targetUser] = await Promise.all([

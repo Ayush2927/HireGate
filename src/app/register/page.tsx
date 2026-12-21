@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Mail, Lock, User, Building2, CheckCircle2, ArrowLeft, AlertCircle } from "lucide-react";
 import { registerStudentAction } from "@/server/actions/auth.actions";
+import { HireGateLogo } from "@/components/brand/hiregate-logo";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -62,7 +63,7 @@ export default function RegisterPage() {
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Home
           </Link>
-          <span className="text-sm font-bold text-slate-900">HireGate</span>
+          <HireGateLogo size="sm" variant="dark" />
         </div>
 
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-8 shadow-xs space-y-6">
@@ -73,6 +74,10 @@ export default function RegisterPage() {
             <p className="text-xs text-slate-500 mt-1">
               Register with your institutional email to set up your Academic Passport.
             </p>
+            <div className="mt-3 rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
+              <strong className="text-slate-800">What is an Academic Passport?</strong>{" "}
+              It&apos;s your verified student profile (CGPA, branch, 10th/12th scores, and backlogs) checked once by your TPO to unlock 1-click drive applications.
+            </div>
           </div>
 
           {errorMsg && (

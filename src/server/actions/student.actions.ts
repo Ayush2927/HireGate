@@ -13,6 +13,7 @@ import {
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod'
 import { generateStructuredJson } from '../ai/gemini';
+import { DEMO_READ_ONLY_ERROR, isDemoEmail } from '@/lib/demo-guard';
 
 /**
  * Server Action: Update or Create Student Profile.
@@ -25,6 +26,9 @@ export async function updateProfileAction(
   const actor = await getCurrentUser();
   if (!actor) {
     return { success: false, error: 'You must be logged in to update your profile.' };
+  }
+  if (isDemoEmail(actor.email)) {
+    return { success: false, error: DEMO_READ_ONLY_ERROR };
   }
 
   const targetId = targetUserId || actor.id;
@@ -47,6 +51,9 @@ export async function verifyStudentAction(studentUserId: string) {
   const actor = await getCurrentUser();
   if (!actor) {
     return { success: false, error: 'You must be logged in.' };
+  }
+  if (isDemoEmail(actor.email)) {
+    return { success: false, error: DEMO_READ_ONLY_ERROR };
   }
 
   try {
@@ -74,6 +81,9 @@ export async function saveResumeAction(fileKey: string) {
   const actor = await getCurrentUser();
   if (!actor || actor.role !== 'STUDENT') {
     return { success: false, error: 'Only students can save resumes.' };
+  }
+  if (isDemoEmail(actor.email)) {
+    return { success: false, error: DEMO_READ_ONLY_ERROR };
   }
 
   const cleanedUrl = fileKey.trim();
@@ -167,6 +177,9 @@ export async function deleteResumeAction(resumeId: string) {
   const actor = await getCurrentUser();
   if (!actor || actor.role !== 'STUDENT') {
     return { success: false as const, error: 'Only students can delete resumes.' };
+  }
+  if (isDemoEmail(actor.email)) {
+    return { success: false as const, error: DEMO_READ_ONLY_ERROR };
   }
 
   const owned = await db.query.resumes.findFirst({

@@ -173,20 +173,12 @@ export function Sidebar({
       <div>
         <div className="h-14 px-4 flex items-center justify-between border-b border-slate-800/80">
           <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2563EB] text-white shadow-sm shrink-0">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-4 w-4"
-              >
-                <polygon points="12 2 2 7 12 12 22 7 12 2" />
-                <polyline points="2 17 12 22 22 17" />
-                <polyline points="2 12 12 17 22 12" />
-              </svg>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white p-0.5 shadow-sm shrink-0">
+              <img
+                src="/images/hiregate-logo.png"
+                alt="HireGate Logo"
+                className="h-full w-full object-contain"
+              />
             </div>
             {!collapsed && (
               <div className="min-w-0">

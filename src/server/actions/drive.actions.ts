@@ -7,6 +7,7 @@ import {
   type CreateDriveInput,
 } from '../services/drive.service';
 import { revalidatePath } from 'next/cache';
+import { DEMO_READ_ONLY_ERROR, isDemoEmail } from '@/lib/demo-guard';
 
 /**
  * Server Action: Create a Placement Drive (Admin Only).
@@ -15,6 +16,9 @@ export async function createDriveAction(data: CreateDriveInput) {
   const actor = await getCurrentUser();
   if (!actor) {
     return { success: false, error: 'You must be logged in.' };
+  }
+  if (isDemoEmail(actor.email)) {
+    return { success: false, error: DEMO_READ_ONLY_ERROR };
   }
 
   try {
@@ -43,6 +47,9 @@ export async function publishDriveAction(driveId: string) {
   const actor = await getCurrentUser();
   if (!actor) {
     return { success: false, error: 'You must be logged in.' };
+  }
+  if (isDemoEmail(actor.email)) {
+    return { success: false, error: DEMO_READ_ONLY_ERROR };
   }
 
   try {

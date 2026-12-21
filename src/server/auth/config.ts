@@ -15,6 +15,7 @@ export function isAllowedCollegeDomain(email: string): boolean {
 }
 
 export const authConfig: NextAuthConfig = {
+  trustHost: true,
   providers: [
     CredentialsProvider({
       name: 'HireGate Credentials',

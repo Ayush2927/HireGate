@@ -14,6 +14,7 @@ import {
 } from '../db/schema';
 import { authorize } from '../auth/rbac';
 import { getCurrentUser } from '../auth/session';
+import { DEMO_READ_ONLY_ERROR, isDemoEmail } from '@/lib/demo-guard';
 
 const updateRoundSchema = z.object({
   applicationId: z.string().uuid(),
@@ -29,6 +30,9 @@ export async function updateRoundResultAction(input: {
   const actor = await getCurrentUser();
   if (!actor) {
     return { success: false as const, error: 'You must be logged in.' };
+  }
+  if (isDemoEmail(actor.email)) {
+    return { success: false as const, error: DEMO_READ_ONLY_ERROR };
   }
 
   authorize(actor, 'UPLOAD_ROUND_RESULTS', 'ROUND_RESULT');
@@ -183,6 +187,9 @@ export async function bulkUploadRoundResultsAction(input: {
   if (!actor) {
     return { success: false as const, error: 'You must be logged in.' };
   }
+  if (isDemoEmail(actor.email)) {
+    return { success: false as const, error: DEMO_READ_ONLY_ERROR };
+  }
 
   authorize(actor, 'UPLOAD_ROUND_RESULTS', 'ROUND_RESULT');
 
@@ -325,6 +332,9 @@ export async function postAnnouncementAction(input: {
   const actor = await getCurrentUser();
   if (!actor) {
     return { success: false as const, error: 'You must be logged in.' };
+  }
+  if (isDemoEmail(actor.email)) {
+    return { success: false as const, error: DEMO_READ_ONLY_ERROR };
   }
 
   authorize(actor, 'UPDATE', 'DRIVE');

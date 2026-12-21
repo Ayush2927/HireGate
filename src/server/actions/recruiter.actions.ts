@@ -8,6 +8,7 @@ import { applications, auditLogs, notifications, students, users } from '../db/s
 import { getCurrentUser } from '../auth/session';
 import { sendEmail } from '../email/resend';
 import { generateStructuredJson } from '../ai/gemini';
+import { DEMO_READ_ONLY_ERROR, isDemoEmail } from '@/lib/demo-guard';
 
 function escapeHtml(value: string): string {
   return value
@@ -39,6 +40,9 @@ export async function updateCandidateStatusAction(input: {
       success: false as const,
       error: 'Only Recruiters or Admins can update candidate statuses.',
     };
+  }
+  if (isDemoEmail(actor.email)) {
+    return { success: false as const, error: DEMO_READ_ONLY_ERROR };
   }
 
   const parsed = statusSchema.safeParse(input);

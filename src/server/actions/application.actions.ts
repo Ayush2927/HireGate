@@ -4,6 +4,7 @@ import { getCurrentUser } from '../auth/session';
 import { applyToDrive, type ApplyResult } from '../services/application.service';
 import { revalidatePath } from 'next/cache';
 import { checkAuthRateLimit } from '../redis';
+import { DEMO_READ_ONLY_ERROR, isDemoEmail } from '@/lib/demo-guard';
 
 /**
  * Server Action: Submit Application to a Drive.
@@ -22,6 +23,15 @@ export async function applyToDriveAction(
       error: {
         code: 'NOT_VERIFIED',
         message: 'You must be logged in to apply.',
+      },
+    };
+  }
+  if (isDemoEmail(user.email)) {
+    return {
+      success: false,
+      error: {
+        code: 'INELIGIBLE',
+        message: DEMO_READ_ONLY_ERROR,
       },
     };
   }
