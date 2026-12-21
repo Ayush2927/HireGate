@@ -61,6 +61,7 @@ export function AdminCreateDriveView({
     "ECE",
   ]);
   const [rounds, setRounds] = useState<string[]>([
+    "Resume Shortlisting",
     "Online Assessment",
     "Technical Interview",
     "HR Interview",
@@ -83,6 +84,20 @@ export function AdminCreateDriveView({
       return;
     }
 
+    if (res.data.companyName?.trim()) {
+      const targetName = res.data.companyName.trim().toLowerCase();
+      const matched = companies.find(
+        (c) => c.name.trim().toLowerCase() === targetName
+      );
+      if (matched) {
+        setCompanyId(matched.id);
+        setNewCompanyName("");
+      } else {
+        setCompanyId("");
+        setNewCompanyName(res.data.companyName.trim());
+      }
+    }
+
     setTitle(res.data.title);
     setDescription(res.data.description);
     setTier(res.data.tier);
@@ -90,7 +105,12 @@ export function AdminCreateDriveView({
     setMinCgpa(res.data.minCgpa);
     setMaxBacklogs(res.data.maxBacklogs);
     setSelectedBranches(res.data.allowedBranches);
-    setRounds(res.data.rounds);
+    const normalizedRounds = res.data.rounds.some((r) =>
+      r.toLowerCase().includes("shortlist")
+    )
+      ? res.data.rounds
+      : ["Resume Shortlisting", ...res.data.rounds];
+    setRounds(normalizedRounds);
   };
 
   const toggleBranch = (branch: string) => {
@@ -202,7 +222,7 @@ export function AdminCreateDriveView({
                   <span>AI JD Copilot</span>
                 </div>
                 <span className="text-[11px] font-medium text-slate-500">
-                  Gemini 2.5 Flash
+                  Gemini 3.5 Flash-Lite
                 </span>
               </div>
               <textarea
@@ -284,6 +304,7 @@ export function AdminCreateDriveView({
                   >
                     <option value="Mass">Mass</option>
                     <option value="Standard">Standard</option>
+                    <option value="Tier-2">Tier-2</option>
                     <option value="Tier-1">Tier-1</option>
                     <option value="Dream">Dream</option>
                     <option value="Super-Dream">Super-Dream</option>

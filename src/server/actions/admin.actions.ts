@@ -297,6 +297,7 @@ export async function toggleDriveCoordinatorAction(input: {
 }
 
 const parsedDriveSchema = z.object({
+  companyName: z.string().optional(),
   title: z.string().min(2),
   description: z.string().min(5),
   tier: z.enum(['Tier-1', 'Tier-2', 'Dream']),
@@ -321,6 +322,7 @@ export async function parseDriveBriefWithAiAction(rawJdText: string) {
 
   const prompt = `Extract campus placement drive fields from the recruiter text below.
 Return ONLY valid JSON with these exact keys:
+- "companyName": string (company name if mentioned in the text, else "")
 - "title": string (job role title)
 - "description": string (clean 2-3 sentence summary)
 - "tier": "Tier-1" | "Tier-2" | "Dream" (Dream if CTC >= 20 LPA, Tier-1 if >= 10 LPA, else Tier-2)
@@ -328,7 +330,7 @@ Return ONLY valid JSON with these exact keys:
 - "minCgpa": number (0 to 10; default 7.0 if not mentioned)
 - "maxBacklogs": integer (default 0)
 - "allowedBranches": array subset of ["CSE", "ECE", "EE", "IT", "MECH", "CIVIL", "CE", "CHEMICAL"] where CSE = Computer Science & Engineering, ECE = Electronics & Communication Engineering, EE = Electrical Engineering, IT = Information Technology, MECH = Mechanical Engineering, CIVIL = Civil Engineering, CE = Computer Engineering, CHEMICAL = Chemical Engineering (default ["CSE", "IT", "ECE"])
-- "rounds": array of interview stage names (e.g. ["Online Assessment", "Technical Interview", "HR Interview"])
+- "rounds": array of interview stage names starting with "Resume Shortlisting" (e.g. ["Resume Shortlisting", "Online Assessment", "Technical Interview", "HR Interview"])
 
 Recruiter Text:
 ${rawJdText}`;

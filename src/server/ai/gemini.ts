@@ -60,18 +60,56 @@ export async function generateStructuredJson<T>(options: {
             });
         }
 
-        const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
-            contents: [{ role: 'user', parts }],
-            config: {
-                responseMimeType: 'application/json',
-                temperature: 0.2,
-            },
-        });
+        const models = [
+            'gemini-3.5-flash-lite',
+            'gemini-3.5-flash',
+            'gemini-flash-latest',
+        ] as const;
 
-        const rawText = response.text;
+        let rawText: string | undefined;
+        let lastError: unknown;
+
+        for (const model of models) {
+            try {
+                const response = await ai.models.generateContent({
+                    model,
+                    contents: [{ role: 'user', parts }],
+                    config: {
+                        responseMimeType: 'application/json',
+                        temperature: 0.2,
+                    },
+                });
+                if (response.text) {
+                    rawText = response.text;
+                    break;
+                }
+            } catch (err) {
+                lastError = err;
+                const msg = err instanceof Error ? err.message : String(err);
+                const isRetryable =
+                    msg.includes('503') ||
+                    msg.includes('UNAVAILABLE') ||
+                    msg.includes('429') ||
+                    msg.includes('404') ||
+                    msg.includes('NOT_FOUND') ||
+                    msg.toLowerCase().includes('high demand');
+
+                if (!isRetryable) {
+                    throw err;
+                }
+                await new Promise((resolve) => setTimeout(resolve, 400));
+            }
+        }
+
         if (!rawText) {
-            return { success: false, error: 'AI returned an empty response.' };
+            const detail = lastError instanceof Error ? lastError.message : '';
+            if (detail.includes('503') || detail.includes('UNAVAILABLE')) {
+                return {
+                    success: false,
+                    error: 'AI service is temporarily busy. Please try again in a few seconds.',
+                };
+            }
+            return { success: false, error: 'AI returned an empty response. Please try again.' };
         }
 
         const parsed = schema.safeParse(JSON.parse(rawText));
