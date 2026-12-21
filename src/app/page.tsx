@@ -139,11 +139,6 @@ export default function LandingPage() {
           </div>
         </div>
       </main>
-
-      {/* Subtle Footer */}
-      <footer className="relative z-10 border-t border-white/10 py-4 text-center text-[11px] text-slate-400">
-        HireGate — Campus Placement Management Portal · Built by Ayush Mahapatro
-      </footer>
     </div>
   );
 }
