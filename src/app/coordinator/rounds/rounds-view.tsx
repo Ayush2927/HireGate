@@ -3,8 +3,11 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
-import { Search, CheckCircle2, XCircle, Clock, AlertCircle } from "lucide-react";
-import { updateRoundResultAction } from "@/server/actions/coordinator.actions";
+import { Search, CheckCircle2, XCircle, Clock, AlertCircle, Upload } from "lucide-react";
+import {
+  bulkUploadRoundResultsAction,
+  updateRoundResultAction,
+} from "@/server/actions/coordinator.actions";
 import type { CoordinatorDriveItem } from "@/server/queries/coordinator.queries";
 
 export function CoordinatorRoundsView({
@@ -28,6 +31,81 @@ export function CoordinatorRoundsView({
   const [searchQuery, setSearchQuery] = useState("");
   const [updatingKey, setUpdatingKey] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [uploadingCsv, setUploadingCsv] = useState(false);
+  const [csvSummary, setCsvSummary] = useState<string | null>(null);
+
+  const handleBulkCsvUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !activeDrive || !activeRound) return;
+
+    setErrorMsg(null);
+    setCsvSummary(null);
+    setUploadingCsv(true);
+
+    try {
+      const text = await file.text();
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      const rows: {
+        rollNo: string;
+        result: "PENDING" | "PASSED" | "FAILED" | "ABSENT";
+      }[] = [];
+
+      for (const line of lines) {
+        const [rawRoll, rawResult] = line.split(",").map((p) => p.trim());
+        if (!rawRoll || !rawResult) continue;
+        const upperResult = rawResult.toUpperCase();
+        if (rawRoll.toLowerCase() === "rollno" || upperResult === "RESULT") {
+          continue;
+        }
+        if (
+          upperResult === "PASSED" ||
+          upperResult === "FAILED" ||
+          upperResult === "ABSENT" ||
+          upperResult === "PENDING"
+        ) {
+          rows.push({ rollNo: rawRoll, result: upperResult });
+        }
+      }
+
+      if (rows.length === 0) {
+        setErrorMsg(
+          "No valid rows found. Format each line as: rollNo,PASSED (or FAILED / ABSENT)."
+        );
+        return;
+      }
+
+      const res = await bulkUploadRoundResultsAction({
+        driveId: activeDrive.id,
+        roundId: activeRound.id,
+        rows,
+      });
+
+      if (!res.success) {
+        setErrorMsg(res.error);
+        return;
+      }
+
+      const skippedNote =
+        res.skippedRollNos.length > 0
+          ? ` (${res.skippedRollNos.length} skipped: ${res.skippedRollNos.slice(0, 5).join(", ")})`
+          : "";
+      setCsvSummary(
+        `Updated ${res.updatedCount} candidate(s) in one transaction${skippedNote}.`
+      );
+      router.refresh();
+    } catch {
+      setErrorMsg("Failed to read CSV file.");
+    } finally {
+      setUploadingCsv(false);
+    }
+  };
 
   const handleDriveChange = (driveId: string) => {
     setSelectedDriveId(driveId);
@@ -118,7 +196,14 @@ export function CoordinatorRoundsView({
           </div>
         )}
 
-        <div className="bg-white p-3 rounded-xl border border-[#E2E8F0] flex items-center justify-between">
+        {csvSummary && (
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800 flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <span>{csvSummary}</span>
+          </div>
+        )}
+
+        <div className="bg-white p-3 rounded-xl border border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
             <input
@@ -129,6 +214,18 @@ export function CoordinatorRoundsView({
               className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-8 pr-3 py-1.5 text-xs focus:border-[#2563EB] focus:bg-white focus:outline-none"
             />
           </div>
+
+          <label className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:border-blue-200 hover:text-[#2563EB] cursor-pointer transition">
+            <Upload className="h-3.5 w-3.5" />
+            <span>{uploadingCsv ? "Uploading CSV..." : "Bulk Upload CSV"}</span>
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              disabled={uploadingCsv || !activeDrive || !activeRound}
+              onChange={handleBulkCsvUpload}
+              className="hidden"
+            />
+          </label>
         </div>
 
         <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
@@ -203,31 +300,43 @@ export function CoordinatorRoundsView({
                         <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
                           <button
                             type="button"
-                            disabled={Boolean(busy) || !activeRound}
+                            disabled={
+                              Boolean(busy) ||
+                              !activeRound ||
+                              currentResult === "PASSED"
+                            }
                             onClick={() =>
                               handleResultUpdate(c.applicationId, "PASSED")
                             }
-                            className="rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                            className="rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             Pass
                           </button>
                           <button
                             type="button"
-                            disabled={Boolean(busy) || !activeRound}
+                            disabled={
+                              Boolean(busy) ||
+                              !activeRound ||
+                              currentResult === "FAILED"
+                            }
                             onClick={() =>
                               handleResultUpdate(c.applicationId, "FAILED")
                             }
-                            className="rounded bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                            className="rounded bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             Fail
                           </button>
                           <button
                             type="button"
-                            disabled={Boolean(busy) || !activeRound}
+                            disabled={
+                              Boolean(busy) ||
+                              !activeRound ||
+                              currentResult === "ABSENT"
+                            }
                             onClick={() =>
                               handleResultUpdate(c.applicationId, "ABSENT")
                             }
-                            className="rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                            className="rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             Absent
                           </button>

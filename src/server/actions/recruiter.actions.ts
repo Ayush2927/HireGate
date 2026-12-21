@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { db } from '../db';
-import { applications, auditLogs, students, users } from '../db/schema';
+import { applications, auditLogs, notifications, students, users } from '../db/schema';
 import { getCurrentUser } from '../auth/session';
 import { sendEmail } from '../email/resend';
 import { generateStructuredJson } from '../ai/gemini';
@@ -94,6 +94,37 @@ export async function updateCandidateStatusAction(input: {
       action: 'RECRUITER_STATUS_UPDATE',
       diff: { before: app.status, after: status },
     });
+
+    if (status === 'SHORTLISTED' || status === 'OFFERED' || status === 'REJECTED') {
+      const titleMap = {
+        SHORTLISTED: `Shortlisted — ${app.drive.company.name}`,
+        OFFERED: `Offer Extended — ${app.drive.company.name}`,
+        REJECTED: `Application Update — ${app.drive.company.name}`,
+      };
+      const messageMap = {
+        SHORTLISTED: `You have been shortlisted for ${app.drive.title} at ${app.drive.company.name}. Watch for interview schedule updates.`,
+        OFFERED: `Congratulations! ${app.drive.company.name} has extended you a placement offer for ${app.drive.title} (${app.drive.tier}).`,
+        REJECTED: `Thank you for applying to ${app.drive.title} at ${app.drive.company.name}. Your application was not moved forward.`,
+      };
+
+      await tx
+        .insert(notifications)
+        .values({
+          userId: app.studentId,
+          type: 'STATUS_UPDATE',
+          refId: `${applicationId}:${status}`,
+          payload: {
+            driveId: app.driveId,
+            companyName: app.drive.company.name,
+            driveTitle: app.drive.title,
+            senderName: actor.name,
+            senderEmail: actor.email,
+            title: titleMap[status],
+            message: messageMap[status],
+          },
+        })
+        .onConflictDoNothing();
+    }
   });
 
   if (status === 'OFFERED') {
