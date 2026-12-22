@@ -5,13 +5,13 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { db } from '../db';
 import { auditLogs, colleges, companies, driveCoordinators, drives, users } from '../db/schema';
-import { isAllowedCollegeDomain } from '../auth/config';
 import { hashPassword } from '../auth/password';
 import { authorize } from '../auth/rbac';
 import { getCurrentUser } from '../auth/session';
 import { createDrive, publishDrive } from '../services/drive.service';
 import { generateStructuredJson } from '../ai/gemini';
 import { DEMO_READ_ONLY_ERROR, isDemoEmail } from '@/lib/demo-guard';
+import { generateJoinCode } from '@/lib/join-code';
 
 const createCompanySchema = z.object({
   name: z.string().trim().min(2, 'Company name is required.'),
@@ -180,7 +180,95 @@ const domainSchema = z
   );
 
 /**
- * Admin-only action to update the institution's allowed Student / Staff email domain.
+ * Admin-only action to regenerate the college's Student Join Code.
+ */
+export async function regenerateJoinCodeAction() {
+  const actor = await getCurrentUser();
+  if (!actor || actor.role !== 'ADMIN') {
+    return {
+      success: false as const,
+      error: 'Only Admins can regenerate the join code.',
+    };
+  }
+  if (isDemoEmail(actor.email)) {
+    return { success: false as const, error: DEMO_READ_ONLY_ERROR };
+  }
+
+  const current = await db.query.colleges.findFirst({
+    where: eq(colleges.id, actor.collegeId),
+    columns: { name: true, joinCode: true },
+  });
+  if (!current) {
+    return { success: false as const, error: 'College workspace not found.' };
+  }
+
+  let nextCode = generateJoinCode(current.name);
+  for (let i = 0; i < 5; i++) {
+    const taken = await db.query.colleges.findFirst({
+      where: eq(colleges.joinCode, nextCode),
+      columns: { id: true },
+    });
+    if (!taken) break;
+    nextCode = generateJoinCode(current.name);
+  }
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(colleges)
+      .set({ joinCode: nextCode })
+      .where(eq(colleges.id, actor.collegeId));
+
+    await tx.insert(auditLogs).values({
+      actorId: actor.id,
+      entity: 'college',
+      entityId: actor.collegeId,
+      action: 'REGENERATE_JOIN_CODE',
+      diff: { from: current.joinCode, to: nextCode },
+    });
+  });
+
+  revalidatePath('/admin/settings');
+  revalidatePath('/admin/audit-logs');
+  return { success: true as const, joinCode: nextCode };
+}
+
+/**
+ * Admin-only action to pause or resume student self-registration via Join Code.
+ */
+export async function toggleJoinEnabledAction(enabled: boolean) {
+  const actor = await getCurrentUser();
+  if (!actor || actor.role !== 'ADMIN') {
+    return {
+      success: false as const,
+      error: 'Only Admins can update signup settings.',
+    };
+  }
+  if (isDemoEmail(actor.email)) {
+    return { success: false as const, error: DEMO_READ_ONLY_ERROR };
+  }
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(colleges)
+      .set({ joinEnabled: enabled })
+      .where(eq(colleges.id, actor.collegeId));
+
+    await tx.insert(auditLogs).values({
+      actorId: actor.id,
+      entity: 'college',
+      entityId: actor.collegeId,
+      action: enabled ? 'ENABLE_JOIN_CODE' : 'PAUSE_JOIN_CODE',
+      diff: { joinEnabled: enabled },
+    });
+  });
+
+  revalidatePath('/admin/settings');
+  revalidatePath('/admin/audit-logs');
+  return { success: true as const, joinEnabled: enabled };
+}
+
+/**
+ * Admin-only action to update the institution's optional email domain metadata.
  */
 export async function updateCollegeDomainAction(domainInput: string) {
   const actor = await getCurrentUser();
@@ -269,23 +357,7 @@ export async function createStaffUserAction(input: {
 
   const { name, email, password, role, companyId } = parsed.data;
 
-  if (role !== 'RECRUITER') {
-    const college = await db.query.colleges.findFirst({
-      where: eq(colleges.id, actor.collegeId),
-      columns: { emailDomain: true },
-    });
-    const allowedDomain = (
-      college?.emailDomain ||
-      process.env.COLLEGE_EMAIL_DOMAIN ||
-      'college.edu'
-    ).toLowerCase();
-    if (!email.toLowerCase().endsWith(`@${allowedDomain}`) && !isAllowedCollegeDomain(email)) {
-      return {
-        success: false as const,
-        error: `${role} accounts must use an @${allowedDomain} email.`,
-      };
-    }
-  }
+  // Staff/Admin/Coordinator accounts inherit actor.collegeId — any valid email works.
 
   if (role === 'RECRUITER' && !companyId) {
     return {

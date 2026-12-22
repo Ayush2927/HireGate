@@ -3,10 +3,21 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
-import { UserPlus, CheckCircle2, AlertCircle } from "lucide-react";
+import {
+  UserPlus,
+  CheckCircle2,
+  AlertCircle,
+  Copy,
+  RefreshCw,
+  KeyRound,
+  PauseCircle,
+  PlayCircle,
+  Link2,
+} from "lucide-react";
 import {
   createStaffUserAction,
-  updateCollegeDomainAction,
+  regenerateJoinCodeAction,
+  toggleJoinEnabledAction,
 } from "@/server/actions/admin.actions";
 import type { AdminCompanyItem } from "@/server/queries/admin.queries";
 
@@ -21,21 +32,27 @@ interface StaffMember {
 
 export function AdminSettingsView({
   domain,
+  joinCode: initialJoinCode,
+  joinEnabled: initialJoinEnabled,
   collegeName,
   companies,
   initialStaff,
 }: {
   domain: string;
+  joinCode: string;
+  joinEnabled: boolean;
   collegeName: string;
   companies: AdminCompanyItem[];
   initialStaff: StaffMember[];
 }) {
   const router = useRouter();
-  const [domainInput, setDomainInput] = useState(domain);
-  const [savingDomain, setSavingDomain] = useState(false);
-  const [domainError, setDomainError] = useState<string | null>(null);
-  const [domainSuccess, setDomainSuccess] = useState<string | null>(null);
-  const activeDomain = domainInput.replace(/^@+/, "").trim().toLowerCase() || domain;
+  const [joinCode, setJoinCode] = useState(initialJoinCode);
+  const [joinEnabled, setJoinEnabled] = useState(initialJoinEnabled);
+  const [codeBusy, setCodeBusy] = useState(false);
+  const [copiedField, setCopiedField] = useState<"code" | "link" | null>(null);
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [codeSuccess, setCodeSuccess] = useState<string | null>(null);
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -47,23 +64,51 @@ export function AdminSettingsView({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  const handleSaveDomain = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setDomainError(null);
-    setDomainSuccess(null);
-    setSavingDomain(true);
+  const copyText = async (text: string, field: "code" | "link") => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(null), 1800);
+    } catch {
+      setCodeError("Could not copy to clipboard.");
+    }
+  };
 
-    const res = await updateCollegeDomainAction(domainInput);
-    setSavingDomain(false);
+  const handleRegenerate = async () => {
+    setCodeError(null);
+    setCodeSuccess(null);
+    setCodeBusy(true);
+    const res = await regenerateJoinCodeAction();
+    setCodeBusy(false);
 
     if (!res.success) {
-      setDomainError(res.error);
+      setCodeError(res.error);
       return;
     }
 
-    setDomainInput(res.emailDomain);
-    setDomainSuccess(
-      `Allowed domain updated to @${res.emailDomain}. New students and staff can now use it.`
+    setJoinCode(res.joinCode);
+    setCodeSuccess(`New join code generated: ${res.joinCode}. The old code is now invalid.`);
+    router.refresh();
+  };
+
+  const handleToggleJoin = async () => {
+    setCodeError(null);
+    setCodeSuccess(null);
+    setCodeBusy(true);
+    const next = !joinEnabled;
+    const res = await toggleJoinEnabledAction(next);
+    setCodeBusy(false);
+
+    if (!res.success) {
+      setCodeError(res.error);
+      return;
+    }
+
+    setJoinEnabled(res.joinEnabled);
+    setCodeSuccess(
+      res.joinEnabled
+        ? "Student signups via join code are now enabled."
+        : "Student signups via join code are now paused."
     );
     router.refresh();
   };
@@ -96,6 +141,11 @@ export function AdminSettingsView({
     router.refresh();
   };
 
+  const inviteUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/register?code=${joinCode}`
+      : `/register?code=${joinCode}`;
+
   return (
     <AppShell initialRole="ADMIN" pageTitle="Settings & User Provisioning">
       <div className="space-y-6 max-w-4xl">
@@ -104,72 +154,132 @@ export function AdminSettingsView({
             Institutional Settings &amp; Staff Provisioning
           </h1>
           <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
-            Create Coordinator, Recruiter, and Admin accounts with strict RBAC isolation.
+            Share your College Join Code with students and provision staff accounts — any valid email works.
           </p>
         </div>
 
-        <form
-          onSubmit={handleSaveDomain}
-          className="bg-white rounded-xl border border-[#E2E8F0] p-6 shadow-2xs space-y-4 text-xs"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+        {/* College Join Code & Invite Link Card */}
+        <div className="bg-white rounded-xl border border-[#E2E8F0] p-6 shadow-2xs space-y-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2">
+              <KeyRound className="h-4 w-4 text-[#2563EB]" />
+              <div>
+                <h2 className="text-sm font-bold text-[#0F172A]">
+                  Student Join Code ({collegeName})
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Students enter this code at signup with any email (Gmail, Outlook, or college mail). You still verify their Roll No &amp; marks before they can apply.
+                </p>
+              </div>
+            </div>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                joinEnabled
+                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  : "bg-amber-50 text-amber-700 border border-amber-200"
+              }`}
+            >
+              {joinEnabled ? "Open" : "Paused"}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block font-semibold text-slate-700 mb-1">
-                Allowed Student / Staff Domain ({collegeName})
+                Join Code
               </label>
               <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-slate-400">
-                    @
-                  </span>
-                  <input
-                    type="text"
-                    required
-                    value={domainInput}
-                    onChange={(e) =>
-                      setDomainInput(e.target.value.replace(/^@+/, ""))
-                    }
-                    placeholder="yourcollege.edu.in"
-                    className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-7 pr-3 py-2 font-mono text-slate-800 focus:border-[#2563EB] focus:outline-none"
-                  />
-                </div>
+                <input
+                  type="text"
+                  readOnly
+                  value={joinCode}
+                  className="flex-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-mono text-sm font-bold tracking-wider text-slate-900"
+                />
                 <button
-                  type="submit"
-                  disabled={savingDomain}
-                  className="shrink-0 rounded-lg bg-[#2563EB] px-4 py-2 font-semibold text-white hover:bg-blue-700 transition disabled:opacity-60"
+                  type="button"
+                  onClick={() => copyText(joinCode, "code")}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50"
                 >
-                  {savingDomain ? "Saving..." : "Save"}
+                  <Copy className="h-3.5 w-3.5" />
+                  {copiedField === "code" ? "Copied" : "Copy"}
                 </button>
               </div>
             </div>
+
             <div>
               <label className="block font-semibold text-slate-700 mb-1">
-                Recruiter Domain Policy
+                Shareable Invite Link
               </label>
-              <input
-                type="text"
-                readOnly
-                value="Corporate emails allowed (scoped to Company)"
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-slate-700"
-              />
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={`/register?code=${joinCode}`}
+                  className="flex-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-mono text-slate-700 truncate"
+                />
+                <button
+                  type="button"
+                  onClick={() => copyText(inviteUrl, "link")}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-3 py-2 font-semibold text-white hover:bg-blue-700"
+                >
+                  <Link2 className="h-3.5 w-3.5" />
+                  {copiedField === "link" ? "Copied" : "Copy Link"}
+                </button>
+              </div>
             </div>
           </div>
 
-          {domainError && (
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="text-[11px] text-slate-500">
+              {domain ? `Optional domain label: @${domain}` : "No email domain restriction enabled."}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={codeBusy}
+                onClick={handleToggleJoin}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                {joinEnabled ? (
+                  <>
+                    <PauseCircle className="h-3.5 w-3.5 text-amber-600" />
+                    Pause Signups
+                  </>
+                ) : (
+                  <>
+                    <PlayCircle className="h-3.5 w-3.5 text-emerald-600" />
+                    Resume Signups
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={codeBusy}
+                onClick={handleRegenerate}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${codeBusy ? "animate-spin" : ""}`} />
+                Regenerate Code
+              </button>
+            </div>
+          </div>
+
+          {codeError && (
             <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 font-medium text-rose-700 flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{domainError}</span>
+              <span>{codeError}</span>
             </div>
           )}
 
-          {domainSuccess && (
+          {codeSuccess && (
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 font-medium text-emerald-800 flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>{domainSuccess}</span>
+              <span>{codeSuccess}</span>
             </div>
           )}
-        </form>
+        </div>
 
+        {/* Provision Staff Form */}
         <form
           onSubmit={handleProvision}
           className="bg-white rounded-xl border border-[#E2E8F0] p-6 shadow-2xs space-y-4 text-xs"
@@ -210,9 +320,9 @@ export function AdminSettingsView({
                 }
                 className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-semibold"
               >
-                <option value="COORDINATOR">COORDINATOR (@{activeDomain})</option>
-                <option value="RECRUITER">RECRUITER (Corporate Email)</option>
-                <option value="ADMIN">ADMIN / TPO (@{activeDomain})</option>
+                <option value="COORDINATOR">COORDINATOR (Scoped to Assigned Drives)</option>
+                <option value="RECRUITER">RECRUITER (Scoped to Company)</option>
+                <option value="ADMIN">ADMIN / TPO (Full College Workspace)</option>
               </select>
             </div>
 
@@ -266,7 +376,7 @@ export function AdminSettingsView({
                 placeholder={
                   role === "RECRUITER"
                     ? "recruiter@google.com"
-                    : `coordinator@${activeDomain}`
+                    : "name@example.com"
                 }
                 className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2"
               />
@@ -329,9 +439,9 @@ export function AdminSettingsView({
                       </span>
                     </td>
                     <td className="py-2.5 px-4 text-slate-600">
-                      {u.companyName ?? "Campus-wide"}
+                      {u.companyName || "—"}
                     </td>
-                    <td className="py-2.5 px-4 font-mono text-slate-500">
+                    <td className="py-2.5 px-4 text-slate-500">
                       {u.createdAt}
                     </td>
                   </tr>

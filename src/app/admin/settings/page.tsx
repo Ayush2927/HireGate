@@ -21,16 +21,19 @@ export default async function AdminSettingsPage() {
     getAdminStaffList(admin.collegeId),
     db.query.colleges.findFirst({
       where: eq(colleges.id, admin.collegeId),
-      columns: { emailDomain: true, name: true },
+      columns: { emailDomain: true, name: true, joinCode: true, joinEnabled: true },
     }),
   ]);
 
-  const domain =
-    college?.emailDomain || process.env.COLLEGE_EMAIL_DOMAIN || "college.edu";
+  const domain = college?.emailDomain || "";
+  const joinCode = college?.joinCode || "DEMO-2026";
+  const joinEnabled = college?.joinEnabled ?? true;
 
   return (
     <AdminSettingsView
       domain={domain}
+      joinCode={joinCode}
+      joinEnabled={joinEnabled}
       collegeName={college?.name ?? "Your Institution"}
       companies={companies}
       initialStaff={staff}

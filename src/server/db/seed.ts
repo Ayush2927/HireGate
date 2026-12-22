@@ -22,12 +22,22 @@ async function main() {
 
   // 1. College
   let college = await db.query.colleges.findFirst({
-    where: eq(colleges.emailDomain, 'college.edu'),
+    where: eq(colleges.joinCode, 'DEMO-2026'),
   });
+  if (!college) {
+    college = await db.query.colleges.findFirst({
+      where: eq(colleges.emailDomain, 'college.edu'),
+    });
+  }
   if (!college) {
     [college] = await db
       .insert(colleges)
-      .values({ name: 'Bharati Vidyapeeth College of Engineering', emailDomain: 'college.edu' })
+      .values({
+        name: 'Bharati Vidyapeeth College of Engineering',
+        emailDomain: 'college.edu',
+        joinCode: 'DEMO-2026',
+        joinEnabled: true,
+      })
       .returning();
   }
 

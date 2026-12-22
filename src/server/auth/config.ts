@@ -43,12 +43,7 @@ export const authConfig: NextAuthConfig = {
           return null;
         }
 
-        // 2. Domain check: existing users scoped to a college can always log in
-        // even after an Admin updates the institution's email domain.
-        if (user.role !== 'RECRUITER' && !user.collegeId && !isAllowedCollegeDomain(user.email)) {
-          return null;
-        }
-
+        // 2. Authenticate strictly by account + collegeId (no email domain lock)
         // 3. Constant-time password verification
         const isValid = verifyPassword(password, user.passwordHash);
         if (!isValid) {

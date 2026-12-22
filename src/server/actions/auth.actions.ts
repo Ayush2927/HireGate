@@ -5,14 +5,14 @@ import { z } from 'zod';
 import { db } from '../db';
 import { colleges, users } from '../db/schema';
 import { auth, signOut } from '../auth';
-import { isAllowedCollegeDomain } from '../auth/config';
 import { hashPassword, verifyPassword } from '../auth/password';
 import { checkAuthRateLimit } from '../redis';
 import { DEMO_READ_ONLY_ERROR, isDemoEmail } from '@/lib/demo-guard';
+import { normalizeJoinCode } from '@/lib/join-code';
 
 const registerSchema = z.object({
   name: z.string().trim().min(2, 'Full name is required.'),
-  collegeName: z.string().trim().min(2, 'Institution name is required.'),
+  joinCode: z.string().trim().min(3, 'Enter your college join code.'),
   email: z.string().trim().toLowerCase().email('Enter a valid email address.'),
   password: z.string().min(6, 'Password must be at least 6 characters.'),
 });
@@ -37,27 +37,32 @@ export async function registerStudentAction(
     };
   }
 
-  const { name, collegeName, email, password } = parsed.data;
+  const { name, joinCode, email, password } = parsed.data;
+  const normalizedCode = normalizeJoinCode(joinCode);
 
   const rate = await checkAuthRateLimit(`register:${email}`);
 
   if (!rate.allowed) {
     return {
       success: false,
-      error: 'Too many registration attempts. Please try again in a minute'
-    }
+      error: 'Too many registration attempts. Please try again in a minute',
+    };
   }
 
-  // 1. Enforce institutional email domain (matches any registered college domain or env fallback)
-  const domain = email.split('@')[1]!;
-  const matchedCollege = await db.query.colleges.findFirst({
-    where: eq(colleges.emailDomain, domain),
+  // 1. Match college workspace by Join Code (works with any email address)
+  const college = await db.query.colleges.findFirst({
+    where: eq(colleges.joinCode, normalizedCode),
   });
-  if (!matchedCollege && !isAllowedCollegeDomain(email)) {
-    const fallbackDomain = process.env.COLLEGE_EMAIL_DOMAIN || 'college.edu';
+  if (!college) {
     return {
       success: false,
-      error: `Only @${fallbackDomain} or a registered college domain email can self-register. Recruiters must be invited by an Admin.`,
+      error: 'Invalid college join code. Please check with your Placement Officer.',
+    };
+  }
+  if (!college.joinEnabled) {
+    return {
+      success: false,
+      error: 'Student signups for this college are currently paused by the Admin.',
     };
   }
 
@@ -74,28 +79,14 @@ export async function registerStudentAction(
 
   const passwordHash = hashPassword(password);
 
-  // 3. Find or create the college row, then insert user with role = 'STUDENT'
-  await db.transaction(async (tx) => {
-    let college = await tx.query.colleges.findFirst({
-      where: eq(colleges.emailDomain, domain),
-    });
-
-    if (!college) {
-      const [created] = await tx
-        .insert(colleges)
-        .values({ name: collegeName, emailDomain: domain })
-        .returning();
-      college = created;
-    }
-
-    await tx.insert(users).values({
-      collegeId: college.id,
-      email,
-      name,
-      passwordHash,
-      role: 'STUDENT', // Hardcoded server-side — never accepted from client
-      tokenVersion: 0,
-    });
+  // 3. Insert user locked to the matched college with role = 'STUDENT'
+  await db.insert(users).values({
+    collegeId: college.id,
+    email,
+    name,
+    passwordHash,
+    role: 'STUDENT', // Hardcoded server-side — never accepted from client
+    tokenVersion: 0,
   });
 
   return { success: true };

@@ -76,11 +76,12 @@ export default function LoginPage() {
     setErrorMsg(null);
   };
 
-  const ROLE_ROUTES: Record<RoleType, string> = {
+  const ROLE_ROUTES: Record<string, string> = {
     STUDENT: "/student/dashboard",
     ADMIN: "/admin/dashboard",
     RECRUITER: "/recruiter/dashboard",
     COORDINATOR: "/coordinator/dashboard",
+    SUPER_ADMIN: "/super-admin",
   };
 
   const handleSignIn = async (e: React.FormEvent) => {

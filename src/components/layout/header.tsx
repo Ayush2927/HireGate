@@ -234,10 +234,7 @@ export function Header({
             aria-label="User menu"
             className="flex items-center gap-2 rounded-lg p-1 hover:bg-slate-100 transition"
           >
-            <div
-              suppressHydrationWarning
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2563EB] text-white text-xs font-bold shadow-2xs"
-            >
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2563EB] text-white text-xs font-bold shadow-2xs">
               {user.avatarText}
             </div>
           </button>
@@ -245,16 +242,10 @@ export function Header({
           {profileOpen && (
             <div className="absolute right-0 mt-2 w-56 rounded-xl border border-[#E2E8F0] bg-white shadow-lg overflow-hidden z-50">
               <div className="px-4 py-3 border-b border-slate-100">
-                <div
-                  suppressHydrationWarning
-                  className="text-xs font-bold text-slate-900"
-                >
+                <div className="text-xs font-bold text-slate-900">
                   {user.name}
                 </div>
-                <div
-                  suppressHydrationWarning
-                  className="text-[11px] text-slate-500 truncate"
-                >
+                <div className="text-[11px] text-slate-500 truncate">
                   {user.email}
                 </div>
                 <div className="text-[10px] font-semibold text-[#2563EB] mt-1">

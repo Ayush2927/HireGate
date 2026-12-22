@@ -5,6 +5,7 @@ import {
     timestamp,
     integer,
     numeric,
+    boolean,
     jsonb,
     pgEnum,
     uniqueIndex,
@@ -21,7 +22,14 @@ export const userRoleEnum = pgEnum('user_role', [
     'STUDENT',
     'COORDINATOR',
     'ADMIN',
-    'RECRUITER'
+    'RECRUITER',
+    'SUPER_ADMIN'
+])
+
+export const collegeRequestStatusEnum = pgEnum('college_request_status', [
+    'PENDING',
+    'APPROVED',
+    'REJECTED'
 ])
 
 export const placementStatusEnum = pgEnum('placement_status', [
@@ -54,8 +62,23 @@ export const roundResultEnum = pgEnum('round_result', [
 export const colleges = pgTable('colleges', {
     id: uuid('id').defaultRandom().primaryKey(),
     name: text('name').notNull(),
-    emailDomain: text('email_domain').notNull().unique(),
+    emailDomain: text('email_domain'),
+    joinCode: text('join_code').notNull().unique(),
+    joinEnabled: boolean('join_enabled').default(true).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+})
+
+export const collegeRequests = pgTable('college_requests', {
+    id: uuid('id').defaultRandom().primaryKey(),
+    collegeName: text('college_name').notNull(),
+    applicantName: text('applicant_name').notNull(),
+    applicantEmail: text('applicant_email').notNull(),
+    proofUrl: text('proof_url'),
+    notes: text('notes'),
+    status: collegeRequestStatusEnum('status').default('PENDING').notNull(),
+    reviewedById: uuid('reviewed_by_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true })
 })
 
 export const users = pgTable('users', {

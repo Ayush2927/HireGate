@@ -60,10 +60,10 @@ export const ROLE_NAV_CONFIG: Record<
       { title: "Settings", href: "/student/settings", icon: Settings },
     ],
     defaultUser: {
-      name: "Ayush Mahapatro",
-      roleLabel: "B.Tech CSE • 2026",
-      email: "ayush@college.edu",
-      avatarText: "AM",
+      name: "Student",
+      roleLabel: "Student Portal",
+      email: "",
+      avatarText: "S",
     },
   },
   ADMIN: {
@@ -80,10 +80,10 @@ export const ROLE_NAV_CONFIG: Record<
       { title: "Settings", href: "/admin/settings", icon: Settings },
     ],
     defaultUser: {
-      name: "Dr. Priya Sharma",
+      name: "TPO Admin",
       roleLabel: "Training & Placement Officer",
-      email: "tpo.admin@college.edu",
-      avatarText: "PS",
+      email: "",
+      avatarText: "A",
     },
   },
   RECRUITER: {
@@ -98,10 +98,10 @@ export const ROLE_NAV_CONFIG: Record<
       { title: "Company Profile", href: "/recruiter/company", icon: Building },
     ],
     defaultUser: {
-      name: "Rajiv Mehta",
+      name: "Recruiter",
       roleLabel: "Talent Acquisition",
-      email: "recruiter@google.com",
-      avatarText: "RM",
+      email: "",
+      avatarText: "R",
     },
   },
   COORDINATOR: {
@@ -112,10 +112,10 @@ export const ROLE_NAV_CONFIG: Record<
       { title: "Announcements", href: "/coordinator/announcements", icon: Megaphone },
     ],
     defaultUser: {
-      name: "Sneha Choudhary",
+      name: "Coordinator",
       roleLabel: "Placement Coordinator",
-      email: "coordinator@college.edu",
-      avatarText: "SC",
+      email: "",
+      avatarText: "C",
     },
   },
 };
@@ -258,24 +258,15 @@ export function Sidebar({
             collapsed ? "justify-center" : ""
           }`}
         >
-          <div
-            suppressHydrationWarning
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2563EB] text-white text-xs font-bold shrink-0"
-          >
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2563EB] text-white text-xs font-bold shrink-0">
             {avatarText}
           </div>
           {!collapsed && (
             <div className="flex-1 min-w-0">
-              <div
-                suppressHydrationWarning
-                className="text-xs font-semibold text-white truncate"
-              >
+              <div className="text-xs font-semibold text-white truncate">
                 {displayName}
               </div>
-              <div
-                suppressHydrationWarning
-                className="text-[10px] text-slate-400 truncate"
-              >
+              <div className="text-[10px] text-slate-400 truncate">
                 {displaySubtext}
               </div>
             </div>
