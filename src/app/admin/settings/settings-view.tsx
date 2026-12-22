@@ -188,12 +188,12 @@ export function AdminSettingsView({
               <label className="block font-semibold text-slate-700 mb-1">
                 Join Code
               </label>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                 <input
                   type="text"
                   readOnly
                   value={joinCode}
-                  className="flex-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-mono text-sm font-bold tracking-wider text-slate-900"
+                  className="min-w-0 flex-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-mono text-sm font-bold tracking-wider text-slate-900"
                 />
                 <button
                   type="button"
@@ -210,12 +210,12 @@ export function AdminSettingsView({
               <label className="block font-semibold text-slate-700 mb-1">
                 Shareable Invite Link
               </label>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                 <input
                   type="text"
                   readOnly
                   value={`/register?code=${joinCode}`}
-                  className="flex-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-mono text-slate-700 truncate"
+                  className="min-w-0 flex-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-mono text-slate-700 truncate"
                 />
                 <button
                   type="button"

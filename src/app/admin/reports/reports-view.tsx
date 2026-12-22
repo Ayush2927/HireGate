@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { ApplicationsTrendChart } from "@/components/charts/applications-trend-chart";
 import { TierDonutChart } from "@/components/charts/tier-donut-chart";
-import { Download, Sparkles, AlertCircle } from "lucide-react";
+import { Download, BarChart3, AlertCircle } from "lucide-react";
 import { askPlacementInsightsAction } from "@/server/actions/admin.actions";
 import type { AdminApplicationItem } from "@/server/queries/admin.queries";
 
@@ -112,7 +112,7 @@ export function AdminReportsView({
         <div className="bg-white rounded-xl border border-blue-200 p-5 shadow-2xs space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm font-bold text-[#0F172A]">
-              <Sparkles className="h-4 w-4 text-[#2563EB]" />
+              <BarChart3 className="h-4 w-4 text-[#2563EB]" />
               <span>AI Placement Insights &amp; Q&amp;A</span>
             </div>
             <span className="text-[11px] font-medium text-slate-500">
@@ -134,7 +134,7 @@ export function AdminReportsView({
               onClick={handleAskAi}
               className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <BarChart3 className="h-3.5 w-3.5" />
               {askingAi ? "Analyzing..." : "Ask AI Insights"}
             </button>
           </div>

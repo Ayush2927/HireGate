@@ -14,7 +14,6 @@ import {
   AlertCircle,
   Upload,
   ExternalLink,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import {
@@ -512,7 +511,7 @@ export function StudentProfileView({
           <div className="bg-white rounded-xl border border-blue-200 p-6 shadow-2xs space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-bold text-[#0F172A]">
-                <Sparkles className="h-4 w-4 text-[#2563EB]" />
+                <FileCheck className="h-4 w-4 text-[#2563EB]" />
                 <span>AI Resume Analyzer</span>
               </div>
               <span className="text-[11px] font-medium text-slate-500">
@@ -534,7 +533,7 @@ export function StudentProfileView({
                 onClick={handleAnalyzeResume}
                 className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <FileCheck className="h-3.5 w-3.5" />
                 {analyzing ? "Analyzing PDF..." : "Analyze Latest Resume"}
               </button>
             </div>

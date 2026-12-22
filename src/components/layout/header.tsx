@@ -103,7 +103,7 @@ export function Header({
   const breadcrumbs = getBreadcrumbs(pathname, currentRole);
 
   return (
-    <header className="h-14 border-b border-[#E2E8F0] bg-white px-4 lg:px-6 flex items-center justify-between gap-4 shrink-0 relative z-30">
+    <header className="h-14 border-b border-[#E2E8F0] bg-white px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-4 shrink-0 relative z-30">
       {/* ── Left: Mobile Menu + Breadcrumbs + Search ───────────────────── */}
       <div className="flex items-center gap-3 flex-1 min-w-0">
         {onOpenMobileMenu && (
@@ -172,7 +172,7 @@ export function Header({
           </button>
 
           {notifOpen && (
-            <div className="absolute right-0 mt-2 w-80 rounded-xl border border-[#E2E8F0] bg-white shadow-lg overflow-hidden z-50">
+            <div className="fixed left-3 right-3 top-14 mt-1.5 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80 rounded-xl border border-[#E2E8F0] bg-white shadow-lg overflow-hidden z-50">
               <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900">
                   Notifications
@@ -240,7 +240,7 @@ export function Header({
           </button>
 
           {profileOpen && (
-            <div className="absolute right-0 mt-2 w-56 rounded-xl border border-[#E2E8F0] bg-white shadow-lg overflow-hidden z-50">
+            <div className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-1.5rem)] rounded-xl border border-[#E2E8F0] bg-white shadow-lg overflow-hidden z-50">
               <div className="px-4 py-3 border-b border-slate-100">
                 <div className="text-xs font-bold text-slate-900">
                   {user.name}

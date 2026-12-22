@@ -88,20 +88,18 @@ export function DemoLoginCard() {
   };
 
   return (
-    <div className="rounded-2xl border border-[#304255] bg-[#101E2D]/94 p-7 shadow-[0_24px_56px_rgba(11,18,32,0.32)] backdrop-blur-xl">
-      <div className="mb-6 flex items-start justify-between gap-4">
+    <div className="rounded-2xl border border-[#304255] bg-[#101E2D]/94 p-5 sm:p-7 shadow-[0_24px_56px_rgba(11,18,32,0.32)] backdrop-blur-xl">
+      <div className="mb-5 sm:mb-6 flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div>
-          <h2 className="text-lg font-bold tracking-tight text-[#F1F5F9]">
+          <h2 className="text-base sm:text-lg font-bold tracking-tight text-[#F1F5F9]">
             One-Click Demo Access
           </h2>
-          <p className="mt-1 text-[13px] leading-relaxed text-slate-300">
+          <p className="mt-1 text-xs sm:text-[13px] leading-relaxed text-slate-300">
             Jump straight into any portal — no signup required.
           </p>
         </div>
-        <span className="shrink-0 rounded-full border border-[#D4A74E]/75 bg-[#2A2213]/85 px-3 py-1.5 text-center text-[10px] font-bold uppercase leading-[1.25] tracking-wider text-[#F3CF7A]">
-          Read-Only
-          <br />
-          Demo
+        <span className="w-fit shrink-0 rounded-full border border-blue-400/40 bg-blue-500/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-blue-200">
+          Read-Only Demo
         </span>
       </div>
 
@@ -122,17 +120,17 @@ export function DemoLoginCard() {
               type="button"
               disabled={loadingRole !== null}
               onClick={() => handleDemoSignIn(role)}
-              className="group flex w-full items-center justify-between rounded-xl border border-[#304255] bg-[#172536]/85 px-4 py-3.5 text-left transition hover:border-[#4B8BFF]/70 hover:bg-[#1E3148] disabled:opacity-60"
+              className="group flex w-full items-center justify-between gap-2 rounded-xl border border-[#304255] bg-[#172536]/85 px-3.5 py-3 sm:px-4 sm:py-3.5 text-left transition hover:border-[#4B8BFF]/70 hover:bg-[#1E3148] disabled:opacity-60"
             >
-              <div className="flex items-center gap-4">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#22354D] text-[#7DB0FF] border border-[#304255]">
+              <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                <div className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl bg-[#22354D] text-[#7DB0FF] border border-[#304255]">
                   <Icon className="h-5 w-5" />
                 </div>
-                <div>
-                  <div className="text-[15px] font-semibold text-[#F1F5F9]">
+                <div className="min-w-0">
+                  <div className="text-sm sm:text-[15px] font-semibold text-[#F1F5F9]">
                     {role.label}
                   </div>
-                  <div className="mt-0.5 text-xs text-slate-300">
+                  <div className="mt-0.5 text-[11px] sm:text-xs text-slate-300 truncate">
                     {role.desc}
                   </div>
                 </div>

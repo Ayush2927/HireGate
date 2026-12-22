@@ -2,186 +2,168 @@ import Link from "next/link";
 import {
   ArrowRight,
   Layers,
-  Sparkles,
+  BarChart3,
   Lock,
   SlidersHorizontal,
 } from "lucide-react";
 import { HireGateLogo } from "@/components/brand/hiregate-logo";
 import { DemoLoginCard } from "@/components/entry/demo-login-card";
 import { ProductPreview } from "@/components/entry/product-preview";
+import Faq from "@/components/Faq";
+import Footer from "@/components/Footer";
 
 const HIGHLIGHTS = [
   {
     icon: Layers,
-    title: "4 Dedicated Portals, Isolated per College",
-    desc: "Separate workspaces for Students, TPO Admins, Coordinators, and Recruiters — each scoped to its own institution.",
+    title: "Isolated college workspaces",
+    desc: "Private tenant per institution with unique join codes.",
   },
   {
     icon: SlidersHorizontal,
-    title: "Zero-Manual Eligibility Checks",
-    desc: "Automatically enforces CGPA, active backlogs, branch, and tier policies before a student can apply.",
+    title: "Zero-manual eligibility",
+    desc: "CGPA, backlog, branch, and tier rules enforced automatically.",
   },
   {
     icon: Lock,
-    title: "No Duplicate or Missed Applications",
-    desc: "Every application is processed and tracked with real-time deadline and seat enforcement — no spreadsheet conflicts.",
+    title: "No duplicate applications",
+    desc: "One submission per student with real-time deadline checks.",
   },
   {
-    icon: Sparkles,
-    title: "AI Screening & Placement Insights",
-    desc: "Turn raw job descriptions into drive rules, score resumes, prep recruiter briefs, and query placement stats.",
+    icon: BarChart3,
+    title: "AI screening & insights",
+    desc: "JD-to-rules parsing, resume scoring, and report Q&A.",
   },
 ];
 
 export default function LandingPage() {
   return (
-    <div className="relative min-h-screen bg-[#EEF4FB] text-[#0F172A] flex flex-col font-sans selection:bg-[#2563EB] selection:text-white overflow-x-clip">
-      {/* Hero wrapper containing bright daylight campus photo & top nav */}
-      <div className="relative bg-[#DDE8F5] overflow-hidden">
-        {/* Background campus architecture photo — natural, crisp, unwashed */}
+    <div className="relative min-h-screen bg-[#F4F7FB] text-[#0F172A] flex flex-col font-sans selection:bg-[#2563EB] selection:text-white overflow-x-clip">
+      {/* ── Hero Section (clean, unified dark-navy fade, rounded bottom) ─ */}
+      <div className="relative overflow-hidden rounded-b-[24px] sm:rounded-b-[32px] bg-[#0A1628]">
+        {/* Dedicated full-bleed campus background image */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-cover bg-center"
           style={{ backgroundImage: "url('/images/campus-bg.jpg')" }}
         />
-
-        {/* Minimal Top Bar */}
-        <header className="relative z-20">
-          <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-6 sm:px-8 lg:px-10">
+        {/* Desktop-only left-to-right navy fade (exact original look) */}
+        <div
+          aria-hidden="true"
+          className="hidden lg:block pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(10,22,40,0.35), transparent 30%), linear-gradient(90deg, rgba(10,22,40,0.90) 0%, rgba(10,22,40,0.70) 35%, rgba(10,22,40,0.20) 65%, rgba(10,22,40,0) 100%)",
+          }}
+        />
+        {/* Mobile-only single clean vertical scrim (no double overlay) */}
+        <div
+          aria-hidden="true"
+          className="lg:hidden pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0A1628]/72 via-[#0A1628]/58 to-[#0A1628]/88"
+        />
+        {/* Transparent Glassy Top Bar */}
+        <header className="relative z-20 border-b border-white/15 bg-white/[0.06] backdrop-blur-md">
+          <div className="mx-auto flex h-16 sm:h-[68px] max-w-[1440px] items-center justify-between px-4 sm:px-6 lg:px-8">
             <Link href="/" className="shrink-0">
-              <HireGateLogo size="md" variant="dark" />
+              <HireGateLogo size="md" variant="light" />
             </Link>
 
-            <div className="flex items-center gap-5">
+            <div className="flex items-center gap-2 sm:gap-5">
               <Link
                 href="/login"
-                className="px-2 py-1.5 text-sm font-semibold text-[#0F172A] transition hover:text-[#2563EB]"
+                className="px-2 py-1.5 text-xs sm:text-sm font-semibold text-white/90 transition hover:text-white whitespace-nowrap"
               >
                 Sign In
               </Link>
               <Link
                 href="/register"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#2563EB] px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#2563EB] px-3.5 py-1.5 sm:px-5 sm:py-2 text-xs sm:text-sm font-semibold text-white shadow-sm transition hover:bg-blue-600 whitespace-nowrap"
               >
                 <span>Register</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowRight className="hidden sm:inline h-3.5 w-3.5" />
               </Link>
             </div>
           </div>
         </header>
 
-        {/* Main Hero Entry Layout */}
+        {/* Hero Entry Layout — compact & vertically centered */}
         <main className="relative z-10 flex items-center">
           <div
             id="top"
-            className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-10 px-6 pt-12 pb-24 sm:px-8 lg:grid-cols-12 lg:gap-14 lg:px-10 lg:pt-14 lg:pb-28"
+            className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-7 px-4 pt-8 pb-10 sm:gap-10 sm:px-6 sm:pt-10 sm:pb-[136px] lg:grid-cols-12 lg:gap-14 lg:px-8 lg:pt-14 lg:pb-[148px]"
           >
-            {/* Left: Product Pitch + CTAs + Highlights */}
-            <div className="lg:col-span-7 space-y-7">
-              <div className="inline-flex items-center gap-2 rounded-full border border-slate-300/80 bg-white/85 px-4 py-1.5 text-xs font-semibold text-[#0F172A] shadow-xs backdrop-blur-md">
-                <Layers className="h-3.5 w-3.5 text-[#2563EB]" />
+            {/* Left: Badge + Headline + Description + 2 Distinct CTAs */}
+            <div className="lg:col-span-7 space-y-6">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur-sm">
+                <Layers className="h-3.5 w-3.5 text-blue-300" />
                 <span>Built for Placement Cells, Coordinators &amp; Recruiters</span>
               </div>
 
-              <h1 className="text-4xl font-bold tracking-tight text-[#0F172A] sm:text-[56px] leading-[1.06]">
+              <h1 className="text-[32px] font-bold tracking-tight text-white sm:text-[56px] leading-[1.12] sm:leading-[1.06]">
                 Campus placements,
                 <br />
                 verified &amp; automated.
               </h1>
 
-              <p className="max-w-[540px] text-base font-medium leading-[1.65] text-[#1E293B]">
+              <p className="max-w-[540px] text-[15px] sm:text-base leading-[1.6] sm:leading-[1.65] text-white/85">
                 HireGate replaces scattered spreadsheets and manual screening
                 with a single placement portal featuring automated eligibility
                 checks, verified student records, and AI-assisted screening.
               </p>
 
-              <div className="flex flex-wrap items-center gap-4 pt-1">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 sm:gap-4 pt-1 sm:pt-2">
                 <Link
-                  href="/login"
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#2563EB] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+                  href="/request-college"
+                  className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-600"
                 >
-                  <span>Sign In</span>
+                  <span>Request College Workspace</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
                   href="/register"
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white/90 px-6 py-3 text-sm font-semibold text-[#0F172A] shadow-xs backdrop-blur-sm transition hover:bg-white"
+                  className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg border border-white/40 bg-white/5 px-6 py-3 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/15"
                 >
                   Student Registration
                 </Link>
               </div>
-
-              <div className="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-2">
-                {HIGHLIGHTS.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div
-                      key={item.title}
-                      className="flex items-start gap-3.5 rounded-xl border border-white/80 bg-white/82 p-4.5 shadow-[0_8px_24px_rgba(15,23,42,0.08)] backdrop-blur-md transition hover:bg-white/95"
-                    >
-                      <Icon className="mt-0.5 h-6 w-6 shrink-0 text-[#2563EB]" />
-                      <div className="min-w-0">
-                        <div className="text-sm font-bold leading-snug text-[#0F172A]">
-                          {item.title}
-                        </div>
-                        <p className="mt-1 text-xs leading-[1.5] text-[#334155]">
-                          {item.desc}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
             </div>
 
-            {/* Right: 1-Click Demo Role Sign-In Card */}
-            <div className="lg:col-span-5">
+            {/* Right: 1-Click Demo Panel (single dark focal point) */}
+            <div id="demo-panel" className="lg:col-span-5 scroll-mt-24">
               <DemoLoginCard />
             </div>
           </div>
         </main>
-
-        {/* Smooth light wave transition into the light workspace section */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -bottom-px z-10 h-20 overflow-hidden"
-        >
-          <svg
-            viewBox="0 0 1440 80"
-            preserveAspectRatio="none"
-            className="block h-full w-full"
-          >
-            <path
-              d="M0,28 C260,72 560,6 920,42 C1160,66 1320,38 1440,22 L1440,82 L0,82 Z"
-              fill="#EEF4FB"
-              opacity="0.72"
-            />
-            <path
-              d="M0,48 C300,12 620,76 980,38 C1200,14 1340,34 1440,46 L1440,82 L0,82 Z"
-              fill="#EEF4FB"
-            />
-          </svg>
-        </div>
       </div>
 
-      <ProductPreview />
-
-      <footer className="relative z-10 border-t border-[#E2E8F0] bg-white py-5">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 text-[13px] font-medium text-[#0F172A] sm:px-8 lg:px-10">
-          <span>HireGate — Campus Placement Management</span>
-          <div className="flex items-center gap-7">
-            <a href="#product-tour" className="transition hover:text-[#2563EB]">
-              Product Tour
-            </a>
-            <Link href="/privacy" className="transition hover:text-[#2563EB]">
-              Privacy Policy
-            </Link>
-            <Link href="/contact" className="transition hover:text-[#2563EB]">
-              Contact
-            </Link>
+      {/* ── Overlapping Floating Feature Strip ────────────────────────── */}
+      <section className="relative z-10 mt-6 sm:-mt-[72px]">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+          <div className="overflow-hidden rounded-[20px] bg-white shadow-[0_20px_50px_-20px_rgba(10,22,40,0.25)]">
+            <div className="grid grid-cols-1 divide-y divide-[#E5EAF1] sm:grid-cols-2 lg:grid-cols-4 lg:divide-y-0 lg:divide-x">
+              {HIGHLIGHTS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div key={item.title} className="px-5 py-4 sm:px-7 sm:py-7 lg:px-8">
+                    <div className="flex items-center gap-2.5">
+                      <Icon className="h-5 w-5 shrink-0 text-[#2563EB]" />
+                      <h3 className="text-[15px] font-bold leading-snug text-[#0F172A]">
+                        {item.title}
+                      </h3>
+                    </div>
+                    <p className="mt-2 text-sm leading-relaxed text-[#475569]">
+                      {item.desc}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
-      </footer>
+      </section>
+
+      <ProductPreview />
+      <Faq />
+      <Footer />
     </div>
   );
 }
