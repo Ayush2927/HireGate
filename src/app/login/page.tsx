@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { signIn, getSession } from "next-auth/react";
 import {
   GraduationCap,
@@ -42,7 +41,7 @@ const ROLES: RoleConfig[] = [
   },
   {
     id: "ADMIN",
-    label: "Admin / TPO",
+    label: "Admin",
     icon: Building2,
     email: "tpo.admin@college.edu",
     targetRoute: "/admin/dashboard",
@@ -64,7 +63,6 @@ const ROLES: RoleConfig[] = [
 ];
 
 export default function LoginPage() {
-  const router = useRouter();
   const [selectedRole, setSelectedRole] = useState<RoleType>("STUDENT");
   const [email, setEmail] = useState("ayush@college.edu");
   const [password, setPassword] = useState("password123");
@@ -100,24 +98,32 @@ export default function LoginPage() {
 
     setIsLoading(true);
 
-    const res = await signIn("credentials", {
-      email,
-      password,
-      redirect: false,
-    });
+    try {
+      const res = await signIn("credentials", {
+        email,
+        password,
+        redirect: false,
+      });
 
-    if (!res || res.error) {
-      setErrorMsg("Invalid email or password.");
+      if (!res || res.error) {
+        setErrorMsg("Invalid email or password.");
+        setIsLoading(false);
+        return;
+      }
+
+      const session = await getSession();
+      const dbRole = (session?.user as { role?: RoleType } | undefined)?.role;
+      const destination = dbRole
+        ? ROLE_ROUTES[dbRole]
+        : ROLE_ROUTES[selectedRole];
+
+      // Full navigation guarantees the browser sends the freshly set auth cookie
+      // and avoids stale App Router cache after signing out of another role.
+      window.location.assign(destination);
+    } catch {
+      setErrorMsg("Unable to sign in right now. Please try again.");
       setIsLoading(false);
-      return;
     }
-
-    const session = await getSession();
-    const dbRole = (session?.user as { role?: RoleType } | undefined)?.role;
-    const destination = dbRole ? ROLE_ROUTES[dbRole] : "/student/dashboard";
-
-    router.push(destination);
-    router.refresh();
   };
 
   return (

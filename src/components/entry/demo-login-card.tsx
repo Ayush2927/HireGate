@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import {
   GraduationCap,
@@ -58,7 +57,6 @@ const DEMO_ROLES: {
 ];
 
 export function DemoLoginCard() {
-  const router = useRouter();
   const [loadingRole, setLoadingRole] = useState<RoleId | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -81,8 +79,8 @@ export function DemoLoginCard() {
         return;
       }
 
-      router.push(role.target);
-      router.refresh();
+      // Full navigation ensures fresh auth cookies are sent cleanly.
+      window.location.assign(role.target);
     } catch {
       setErrorMsg("Unable to sign in right now. Please use the Sign In page.");
       setLoadingRole(null);

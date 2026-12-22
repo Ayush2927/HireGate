@@ -106,8 +106,10 @@ export async function registerStudentAction(
 export async function signOutAction() {
   const session = await auth();
   const userId = (session?.user as { id?: string } | undefined)?.id;
+  const userEmail = session?.user?.email;
 
-  if (userId) {
+  // Keep public demo accounts from invalidating other concurrent demo visitors.
+  if (userId && !isDemoEmail(userEmail)) {
     await db
       .update(users)
       .set({ tokenVersion: sql`${users.tokenVersion} + 1` })
