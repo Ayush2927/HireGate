@@ -22,6 +22,13 @@
       "when": 1796119840472,
       "tag": "0002_careful_the_call",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797943923278,
+      "tag": "0003_lethal_katie_power",
+      "breakpoints": true
     }
   ]
 }
