@@ -89,7 +89,7 @@ export default function LandingPage() {
         <main className="relative z-10 flex items-center">
           <div
             id="top"
-            className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-7 px-4 pt-8 pb-10 sm:gap-10 sm:px-6 sm:pt-10 sm:pb-[136px] lg:grid-cols-12 lg:gap-14 lg:px-8 lg:pt-14 lg:pb-[148px]"
+            className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-start gap-7 px-4 pt-8 pb-10 sm:gap-10 sm:px-6 sm:pt-10 sm:pb-[136px] lg:grid-cols-12 lg:gap-14 lg:px-8 lg:pt-14 lg:pb-[148px]"
           >
             {/* Left: Badge + Headline + Description + 2 Distinct CTAs */}
             <div className="lg:col-span-7 space-y-6">
