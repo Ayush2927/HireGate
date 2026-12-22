@@ -43,8 +43,9 @@ export const authConfig: NextAuthConfig = {
           return null;
         }
 
-        // 2. Domain check: everyone except RECRUITER must use the college domain
-        if (user.role !== 'RECRUITER' && !isAllowedCollegeDomain(user.email)) {
+        // 2. Domain check: existing users scoped to a college can always log in
+        // even after an Admin updates the institution's email domain.
+        if (user.role !== 'RECRUITER' && !user.collegeId && !isAllowedCollegeDomain(user.email)) {
           return null;
         }
 

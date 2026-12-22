@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { db } from '../db';
-import { auditLogs, companies, driveCoordinators, drives, users } from '../db/schema';
+import { auditLogs, colleges, companies, driveCoordinators, drives, users } from '../db/schema';
 import { isAllowedCollegeDomain } from '../auth/config';
 import { hashPassword } from '../auth/password';
 import { authorize } from '../auth/rbac';
@@ -169,6 +169,75 @@ const createStaffSchema = z.object({
   companyId: z.string().uuid().optional().or(z.literal('')),
 });
 
+const domainSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .transform((v) => v.replace(/^@+/, ''))
+  .refine(
+    (v) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v),
+    'Enter a valid domain name (e.g. college.edu or mit.edu.in).'
+  );
+
+/**
+ * Admin-only action to update the institution's allowed Student / Staff email domain.
+ */
+export async function updateCollegeDomainAction(domainInput: string) {
+  const actor = await getCurrentUser();
+  if (!actor || actor.role !== 'ADMIN') {
+    return {
+      success: false as const,
+      error: 'Only Admins can update institutional domain settings.',
+    };
+  }
+  if (isDemoEmail(actor.email)) {
+    return { success: false as const, error: DEMO_READ_ONLY_ERROR };
+  }
+
+  const parsed = domainSchema.safeParse(domainInput);
+  if (!parsed.success) {
+    return {
+      success: false as const,
+      error: parsed.error.issues[0]?.message ?? 'Invalid email domain.',
+    };
+  }
+
+  const nextDomain = parsed.data;
+
+  const existing = await db.query.colleges.findFirst({
+    where: eq(colleges.emailDomain, nextDomain),
+  });
+  if (existing && existing.id !== actor.collegeId) {
+    return {
+      success: false as const,
+      error: `@${nextDomain} is already registered to another institution.`,
+    };
+  }
+
+  await db.transaction(async (tx) => {
+    const current = await tx.query.colleges.findFirst({
+      where: eq(colleges.id, actor.collegeId),
+    });
+
+    await tx
+      .update(colleges)
+      .set({ emailDomain: nextDomain })
+      .where(eq(colleges.id, actor.collegeId));
+
+    await tx.insert(auditLogs).values({
+      actorId: actor.id,
+      entity: 'college',
+      entityId: actor.collegeId,
+      action: 'UPDATE_EMAIL_DOMAIN',
+      diff: { from: current?.emailDomain ?? null, to: nextDomain },
+    });
+  });
+
+  revalidatePath('/admin/settings');
+  revalidatePath('/admin/audit-logs');
+  return { success: true as const, emailDomain: nextDomain };
+}
+
 /**
  * Admin-only account provisioning for Coordinator, Recruiter (linked to companyId), or Admin.
  */
@@ -200,12 +269,22 @@ export async function createStaffUserAction(input: {
 
   const { name, email, password, role, companyId } = parsed.data;
 
-  if (role !== 'RECRUITER' && !isAllowedCollegeDomain(email)) {
-    const domain = process.env.COLLEGE_EMAIL_DOMAIN || 'college.edu';
-    return {
-      success: false as const,
-      error: `${role} accounts must use an @${domain} email.`,
-    };
+  if (role !== 'RECRUITER') {
+    const college = await db.query.colleges.findFirst({
+      where: eq(colleges.id, actor.collegeId),
+      columns: { emailDomain: true },
+    });
+    const allowedDomain = (
+      college?.emailDomain ||
+      process.env.COLLEGE_EMAIL_DOMAIN ||
+      'college.edu'
+    ).toLowerCase();
+    if (!email.toLowerCase().endsWith(`@${allowedDomain}`) && !isAllowedCollegeDomain(email)) {
+      return {
+        success: false as const,
+        error: `${role} accounts must use an @${allowedDomain} email.`,
+      };
+    }
   }
 
   if (role === 'RECRUITER' && !companyId) {

@@ -4,7 +4,10 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { UserPlus, CheckCircle2, AlertCircle } from "lucide-react";
-import { createStaffUserAction } from "@/server/actions/admin.actions";
+import {
+  createStaffUserAction,
+  updateCollegeDomainAction,
+} from "@/server/actions/admin.actions";
 import type { AdminCompanyItem } from "@/server/queries/admin.queries";
 
 interface StaffMember {
@@ -18,14 +21,21 @@ interface StaffMember {
 
 export function AdminSettingsView({
   domain,
+  collegeName,
   companies,
   initialStaff,
 }: {
   domain: string;
+  collegeName: string;
   companies: AdminCompanyItem[];
   initialStaff: StaffMember[];
 }) {
   const router = useRouter();
+  const [domainInput, setDomainInput] = useState(domain);
+  const [savingDomain, setSavingDomain] = useState(false);
+  const [domainError, setDomainError] = useState<string | null>(null);
+  const [domainSuccess, setDomainSuccess] = useState<string | null>(null);
+  const activeDomain = domainInput.replace(/^@+/, "").trim().toLowerCase() || domain;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,6 +46,27 @@ export function AdminSettingsView({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const handleSaveDomain = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDomainError(null);
+    setDomainSuccess(null);
+    setSavingDomain(true);
+
+    const res = await updateCollegeDomainAction(domainInput);
+    setSavingDomain(false);
+
+    if (!res.success) {
+      setDomainError(res.error);
+      return;
+    }
+
+    setDomainInput(res.emailDomain);
+    setDomainSuccess(
+      `Allowed domain updated to @${res.emailDomain}. New students and staff can now use it.`
+    );
+    router.refresh();
+  };
 
   const handleProvision = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,30 +108,67 @@ export function AdminSettingsView({
           </p>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-6 shadow-2xs grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">
-              Allowed Student / Staff Domain
-            </label>
-            <input
-              type="text"
-              readOnly
-              value={`@${domain}`}
-              className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-mono text-slate-800"
-            />
+        <form
+          onSubmit={handleSaveDomain}
+          className="bg-white rounded-xl border border-[#E2E8F0] p-6 shadow-2xs space-y-4 text-xs"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Allowed Student / Staff Domain ({collegeName})
+              </label>
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-slate-400">
+                    @
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    value={domainInput}
+                    onChange={(e) =>
+                      setDomainInput(e.target.value.replace(/^@+/, ""))
+                    }
+                    placeholder="yourcollege.edu.in"
+                    className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-7 pr-3 py-2 font-mono text-slate-800 focus:border-[#2563EB] focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={savingDomain}
+                  className="shrink-0 rounded-lg bg-[#2563EB] px-4 py-2 font-semibold text-white hover:bg-blue-700 transition disabled:opacity-60"
+                >
+                  {savingDomain ? "Saving..." : "Save"}
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Recruiter Domain Policy
+              </label>
+              <input
+                type="text"
+                readOnly
+                value="Corporate emails allowed (scoped to Company)"
+                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-slate-700"
+              />
+            </div>
           </div>
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">
-              Recruiter Domain Policy
-            </label>
-            <input
-              type="text"
-              readOnly
-              value="Corporate emails allowed (scoped to Company)"
-              className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-slate-700"
-            />
-          </div>
-        </div>
+
+          {domainError && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 font-medium text-rose-700 flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{domainError}</span>
+            </div>
+          )}
+
+          {domainSuccess && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 font-medium text-emerald-800 flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{domainSuccess}</span>
+            </div>
+          )}
+        </form>
 
         <form
           onSubmit={handleProvision}
@@ -142,9 +210,9 @@ export function AdminSettingsView({
                 }
                 className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-semibold"
               >
-                <option value="COORDINATOR">COORDINATOR (@{domain})</option>
+                <option value="COORDINATOR">COORDINATOR (@{activeDomain})</option>
                 <option value="RECRUITER">RECRUITER (Corporate Email)</option>
-                <option value="ADMIN">ADMIN / TPO (@{domain})</option>
+                <option value="ADMIN">ADMIN / TPO (@{activeDomain})</option>
               </select>
             </div>
 
@@ -198,7 +266,7 @@ export function AdminSettingsView({
                 placeholder={
                   role === "RECRUITER"
                     ? "recruiter@google.com"
-                    : `coordinator@${domain}`
+                    : `coordinator@${activeDomain}`
                 }
                 className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2"
               />

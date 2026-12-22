@@ -48,12 +48,16 @@ export async function registerStudentAction(
     }
   }
 
-  // 1. Enforce institutional email domain
-  if (!isAllowedCollegeDomain(email)) {
-    const domain = process.env.COLLEGE_EMAIL_DOMAIN || 'college.edu';
+  // 1. Enforce institutional email domain (matches any registered college domain or env fallback)
+  const domain = email.split('@')[1]!;
+  const matchedCollege = await db.query.colleges.findFirst({
+    where: eq(colleges.emailDomain, domain),
+  });
+  if (!matchedCollege && !isAllowedCollegeDomain(email)) {
+    const fallbackDomain = process.env.COLLEGE_EMAIL_DOMAIN || 'college.edu';
     return {
       success: false,
-      error: `Only @${domain} emails can self-register. Recruiters must be invited by an Admin.`,
+      error: `Only @${fallbackDomain} or a registered college domain email can self-register. Recruiters must be invited by an Admin.`,
     };
   }
 
@@ -68,7 +72,6 @@ export async function registerStudentAction(
     };
   }
 
-  const domain = email.split('@')[1]!;
   const passwordHash = hashPassword(password);
 
   // 3. Find or create the college row, then insert user with role = 'STUDENT'
